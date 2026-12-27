@@ -1,0 +1,50 @@
+name: Bug report
+description: Report a problem with Ermine
+body:
+  - type: markdown
+    attributes:
+      value: |
+        To report a vulnerability, don't open an issue. Follow the [security policy](https://github.com/helsus/ermine/security/policy).
+
+        > [!WARNING]
+        > Issues are public. Before you paste output or logs, remove keys and login URLs, and any names and addresses that you want to keep private.
+  - type: input
+    id: platform
+    attributes:
+      label: Platform
+      description: The router model and KeeneticOS version, or the Linux distribution and its version.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The output of `ermine --version`.
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened
+      description: What you expected, and what Ermine did instead.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce
+      description: The steps, and your settings without keys.
+    validations:
+      required: true
+  - type: textarea
+    id: status
+    attributes:
+      label: Status
+      description: The output of `ermine status -v` (on a server, with `sudo`), without keys and login URLs.
+      render: text
+  - type: textarea
+    id: log
+    attributes:
+      label: Log
+      description: The log from around the problem, without keys and login URLs. On a router, copy it from the system log in the web UI. On a server, run `sudo journalctl -u ermine-server`.
+      render: text

@@ -1,0 +1,1 @@
+{"KeepAlive":false,"Domain":"example.ts.net","Peers":[{"Name":"a.example.ts.net.","Addresses":["100.64.0.1/32"]},{"Name":"b.example.ts.net.","Addresses":["100.64.0.2/32"]}]}

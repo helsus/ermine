@@ -1,0 +1,48 @@
+{
+  "name": "ermine",
+  "build": {
+    "dockerfile": "Containerfile"
+  },
+  "workspaceFolder": "/workspaces/ermine",
+  "workspaceMount": "source=${localWorkspaceFolder},target=/workspaces/ermine,type=bind",
+  "remoteUser": "root",
+  "init": true,
+  // The network labs (`just e2e`) create TUN devices and namespaces.
+  "capAdd": [
+    "NET_ADMIN",
+    "SYS_ADMIN",
+    "SYS_PTRACE"
+  ],
+  "runArgs": [
+    "--device=/dev/net/tun",
+    "--security-opt=label=disable",
+    "--security-opt=unmask=/proc/sys"
+  ],
+  "containerEnv": {
+    "CARGO_HOME": "/cache/cargo",
+    "CARGO_TARGET_DIR": "/cache/target",
+    "DO_NOT_TRACK": "1",
+    "ERMINE_MUSL_TOOLCHAINS": "/cache/x-tools",
+    "XDG_CACHE_HOME": "/cache/xdg"
+  },
+  "mounts": [
+    "source=ermine-cache,target=/cache,type=volume"
+  ],
+  "postCreateCommand": [
+    "cargo",
+    "fetch",
+    "--locked"
+  ],
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "rust-lang.rust-analyzer",
+        "vadimcn.vscode-lldb",
+        "tamasfe.even-better-toml",
+        "EditorConfig.EditorConfig",
+        "nefrob.vscode-just-syntax",
+        "kdarkhan.mips"
+      ]
+    }
+  }
+}

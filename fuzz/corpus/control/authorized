@@ -1,0 +1,1 @@
+{"TKAInfo":{"Disabled":true},"Node":{"MachineAuthorized":true,"Key":"nodekey:0303030303030303030303030303030303030303030303030303030303030303","Addresses":["100.64.0.1/32"]},"Peers":[{"ID":2,"MachineAuthorized":true,"Addresses":["100.64.0.2/32"]}]}

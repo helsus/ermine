@@ -1,0 +1,165 @@
+# release.yml calls it before a release.
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    # Twice a week: GitHub drops a cache that nothing used for seven days.
+    - cron: "17 5 * * 1,4"
+  workflow_call:
+permissions: {}
+concurrency:
+  # Only pull requests cancel. Other runs key on the commit: a group keeps only one pending run.
+  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name != 'pull_request' && github.sha || '' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  check:
+    name: Check
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      # Prebuilt, checksum-verified; the toolchain comes from rust-toolchain.toml.
+      - uses: taiki-e/install-action@v2.91.6
+        with:
+          tool: just@1.60.0,cargo-nextest@0.9.154,cargo-deny@0.22.3,cargo-about@0.9.3,zizmor@1.33.1
+          fallback: none
+      - uses: Swatinem/rust-cache@v2.9.3
+        with:
+          workspaces: |
+            .
+            fuzz
+          # Pull requests only read, or their copies push the caches of main out of the quota.
+          save-if: ${{ github.event_name != 'pull_request' }}
+      - run: just ci-userns
+      # Read-only token, to fetch the pinned gh-actions-lock.
+      - run: just check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # Scheduled runs try more random schedules, new ones each time.
+          PQ_SIM_SEEDS: ${{ github.event_name == 'schedule' && '2000' || '' }}
+          PQ_SIM_FIRST: ${{ github.event_name == 'schedule' && format('{0}0000', github.run_number) || '' }}
+      - run: just e2e headscale
+  tests:
+    name: Test (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Ubuntu 26.04 has no mipsel cross compiler.
+          - arch: mipsel
+            runner: ubuntu-24.04
+            task: test-mipsel
+          # No QEMU, and the memory ordering of a real processor.
+          - arch: aarch64
+            runner: ubuntu-26.04-arm
+            task: test-arch
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@v2.91.6
+        with:
+          tool: just@1.60.0,cargo-nextest@0.9.154
+          fallback: none
+      - uses: Swatinem/rust-cache@v2.9.3
+        with:
+          key: ${{ matrix.arch }}
+          save-if: ${{ github.event_name != 'pull_request' }}
+      - run: just ci-userns
+      - if: matrix.arch != 'aarch64'
+        run: just ci-cross-deps "$ARCH"
+        env:
+          ARCH: ${{ matrix.arch }}
+      - run: just "$TASK"
+        env:
+          TASK: ${{ matrix.task }}
+  build:
+    name: Build (${{ matrix.arch }})
+    strategy:
+      fail-fast: false
+      matrix:
+        arch: [mipsel, aarch64, x86_64]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    env:
+      ARCH: ${{ matrix.arch }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@v2.91.6
+        with:
+          tool: just@1.60.0
+          fallback: none
+      - uses: Swatinem/rust-cache@v2.9.3
+        with:
+          key: ${{ matrix.arch }}
+          save-if: ${{ github.event_name != 'pull_request' }}
+      - if: matrix.arch != 'x86_64'
+        run: just ci-qemu
+      - if: matrix.arch != 'x86_64'
+        run: just musl-toolchains "$ARCH"
+        env:
+          ERMINE_MUSL_TOOLCHAINS: ${{ runner.temp }}/x-tools
+      - run: just build "$ARCH"
+        env:
+          ERMINE_MUSL_TOOLCHAINS: ${{ runner.temp }}/x-tools
+      - run: just smoke "$ARCH"
+      - if: matrix.arch != 'x86_64'
+        run: just package "$ARCH"
+      - if: matrix.arch != 'x86_64'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: package-${{ matrix.arch }}
+          path: target/package/*.ipk
+          if-no-files-found: error
+          retention-days: 7
+  safety:
+    name: Safety (${{ matrix.task }})
+    strategy:
+      fail-fast: false
+      matrix:
+        task: [miri, sanitizers, fuzz]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@v2.91.6
+        with:
+          # Checked by hash, except cargo-fuzz: cargo-binstall gets that one by version.
+          tool: just@1.60.0,cargo-nextest@0.9.154,cargo-fuzz@0.13.2
+      - uses: Swatinem/rust-cache@v2.9.3
+        with:
+          workspaces: |
+            .
+            fuzz
+          key: ${{ matrix.task }}
+          save-if: ${{ github.event_name != 'pull_request' }}
+      - run: just ci-userns
+      - run: just "$TASK"
+        env:
+          TASK: ${{ matrix.task }}
+          # Scheduled runs fuzz longer than pull requests.
+          FUZZ_SECONDS: ${{ github.event_name == 'schedule' && '300' || '30' }}
+      - if: failure() && matrix.task == 'fuzz'
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: fuzz-artifacts
+          path: fuzz/artifacts
+          retention-days: 30

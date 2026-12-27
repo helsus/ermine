@@ -1,0 +1,9 @@
+/target/
+*.profraw
+*.profdata
+.env
+/lab.env
+*.key
+*.state.json
+
+*.core

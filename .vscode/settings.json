@@ -1,0 +1,33 @@
+{
+  "editor.formatOnSave": true,
+  "[rust]": {
+    "editor.defaultFormatter": "rust-lang.rust-analyzer"
+  },
+  "rust-analyzer.check.command": "clippy",
+  "rust-analyzer.check.extraArgs": [
+    "--locked",
+    "--",
+    "-D",
+    "warnings"
+  ],
+  "rust-analyzer.cargo.allTargets": true,
+  "rust-analyzer.cargo.features": "all",
+  "rust-analyzer.cargo.buildScripts.enable": true,
+  "rust-analyzer.procMacro.enable": true,
+  // Own target directory: editor checks never block terminal builds.
+  "rust-analyzer.cargo.targetDir": true,
+  "rust-analyzer.files.exclude": ["target"],
+  "rust-analyzer.debug.engine": "vadimcn.vscode-lldb",
+  "lldb.showDisassembly": "never",
+  // The container seccomp profile blocks turning ASLR off.
+  "lldb.launch.initCommands": ["settings set target.disable-aslr false"],
+  "files.associations": {
+    "**/mips/*.S": "mips"
+  },
+  "files.watcherExclude": {
+    "**/target/**": true
+  },
+  "search.exclude": {
+    "**/target": true
+  }
+}

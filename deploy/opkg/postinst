@@ -1,0 +1,35 @@
+#!/bin/sh
+mkdir -p /opt/var/lib/ermine
+chmod 700 /opt/var/lib/ermine
+
+INIT=/opt/etc/init.d/S99ermine
+MARK=/tmp/ermine.removed
+
+# Late and in its own session: the session that runs opkg, maybe over the tunnel, may end at any
+# time.
+later() {
+    if ! /opt/sbin/ermine --detach /bin/sh -c "sleep 3; exec $INIT $1"; then
+        (
+            trap '' HUP
+            sleep 3
+            $INIT "$1"
+        ) </dev/null >/dev/null 2>&1 &
+    fi
+}
+
+# It ran until prerm stopped it for this reinstall.
+reinstalled() {
+    [ -f "$MARK" ] && [ -n "$(find "$MARK" -mmin -2 2>/dev/null)" ]
+}
+
+if [ "$($INIT check)" = alive ]; then
+    later upgraded
+    echo "ermine: restarting in 3 s, outcome in the system log (grep ermine) or /tmp/ermine.log"
+elif reinstalled; then
+    later start
+    echo "ermine: starting again in 3 s, as before the reinstall"
+else
+    echo "ermine: run /opt/etc/init.d/S99ermine login, then set ENABLED=yes in /opt/etc/ermine.conf"
+fi
+rm -f "$MARK"
+exit 0

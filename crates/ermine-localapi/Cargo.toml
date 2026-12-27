@@ -1,0 +1,35 @@
+[package]
+name = "ermine-localapi"
+description = "LocalAPI for ermine: the unix socket, the metrics listener and the `ermine status|ip|ping|log|metrics` clients"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+default = ["keenetic"]
+keenetic = ["dep:ermine-keenetic", "ermine-engine/keenetic"]
+
+[dependencies]
+percent-encoding = { workspace = true }
+ermine-control = { workspace = true }
+ermine-core = { workspace = true }
+ermine-crypto = { workspace = true }
+ermine-disco = { workspace = true }
+ermine-dns = { workspace = true }
+ermine-engine = { workspace = true }
+ermine-keenetic = { workspace = true, optional = true }
+ipnet = { workspace = true }
+libc = { workspace = true }
+rustix = { workspace = true, features = ["net", "fs"] }
+serde_json = { workspace = true }
+tokio = { workspace = true, features = ["rt", "net", "time", "io-util", "sync", "macros"] }
+tracing = { workspace = true }
+
+[dev-dependencies]
+tokio = { workspace = true, features = ["test-util"] }
+ermine-crypto = { workspace = true, features = ["test-support"] }
+
+[lints]
+workspace = true

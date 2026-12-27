@@ -1,0 +1,23 @@
+[net]
+retry = 3
+
+[resolver]
+incompatible-rust-versions = "fallback"
+
+# For an urgent fix:
+# CARGO_RESOLVER_INCOMPATIBLE_PUBLISH_AGE=allow cargo update CRATE --precise VERSION
+[registry]
+global-min-publish-age = "3 days"
+
+# Portable: no target-cpu=native, global linker override, or unstable flags.
+[target.mipsel-unknown-linux-gnu]
+linker = "mipsel-linux-gnu-gcc"
+runner = "qemu-mipsel -L /usr/mipsel-linux-gnu"
+
+[target.mipsel-unknown-linux-musl]
+linker = "mipsel-openwrt-linux-musl-gcc"
+# The musl of the C toolchain: see xtask/src/toolchains.rs.
+rustflags = ["-C", "relocation-model=static", "-C", "target-feature=+crt-static", "-C", "link-self-contained=no"]
+
+[alias]
+xtask = "run --quiet --package xtask --"

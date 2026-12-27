@@ -1,0 +1,149 @@
+# Pushing a version bump to main builds and attests its release. The maintainer then signs and
+# publishes it with `just publish`: nothing here can create a release or has its key.
+name: Release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  decide:
+    name: Decide
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    outputs:
+      tag: ${{ steps.decide.outputs.tag }}
+      candidate: ${{ steps.decide.outputs.candidate }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+          fetch-tags: true
+      - id: decide
+        run: bash .github/release.sh decide >> "$GITHUB_OUTPUT"
+  # A promoted candidate has already passed.
+  check:
+    needs: decide
+    if: needs.decide.outputs.tag != '' && needs.decide.outputs.candidate == ''
+    uses: $/.github/workflows/ci.yml
+    permissions:
+      contents: read
+  build:
+    name: Build (${{ matrix.arch }})
+    needs: [decide, check]
+    # Without its own condition, a job is skipped with any job it needs.
+    if: ${{ !cancelled() && (needs.check.result == 'success' || needs.decide.outputs.candidate != '') }}
+    strategy:
+      matrix:
+        arch: [mipsel, aarch64, x86_64]
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    env:
+      ARCH: ${{ matrix.arch }}
+      CANDIDATE: ${{ needs.decide.outputs.candidate }}
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+    permissions:
+      contents: read
+    # HASH  FILE, which `attest` compares.
+    outputs:
+      mipsel: ${{ steps.built.outputs.mipsel }}
+      aarch64: ${{ steps.built.outputs.aarch64 }}
+      x86_64: ${{ steps.built.outputs.x86_64 }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      # No cache: the crates and the C toolchain are pinned by hash, Rust by date.
+      - uses: taiki-e/install-action@v2.91.6
+        with:
+          tool: just@1.60.0,cargo-auditable@0.7.8
+          fallback: none
+      - if: matrix.arch != 'x86_64'
+        run: just ci-qemu
+      - run: just ci-release-build "$ARCH"
+      - id: built
+        run: just ci-release-hash "$ARCH" '*' >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: release-${{ matrix.arch }}
+          path: target/dist/*
+          if-no-files-found: error
+          retention-days: 7
+  notices:
+    name: Notices
+    needs: [decide, check]
+    if: ${{ !cancelled() && (needs.check.result == 'success' || needs.decide.outputs.candidate != '') }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      third_party: ${{ steps.made.outputs.third_party }}
+      rust_library: ${{ steps.made.outputs.rust_library }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@v2.91.6
+        with:
+          tool: just@1.60.0,cargo-about@0.9.3
+          fallback: none
+      - run: just ci-release-notices
+      - id: made
+        run: |
+          just ci-release-hash third_party THIRD_PARTY_NOTICES.md >> "$GITHUB_OUTPUT"
+          just ci-release-hash rust_library RUST_LIBRARY_NOTICES.html >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: notices
+          path: target/dist/*
+          if-no-files-found: error
+          retention-days: 7
+  # Only GitHub's actions and release.sh run here: no crate, no other tool.
+  attest:
+    name: Attest ${{ needs.decide.outputs.tag }}
+    needs: [decide, build, notices]
+    if: ${{ !cancelled() && needs.build.result == 'success' && needs.notices.result == 'success' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write # sign the provenance
+      attestations: write # build provenance
+    env:
+      BUILT: |
+        ${{ needs.build.outputs.mipsel }}
+        ${{ needs.build.outputs.aarch64 }}
+        ${{ needs.build.outputs.x86_64 }}
+      NOTICE_SUMS: |
+        ${{ needs.notices.outputs.third_party }}
+        ${{ needs.notices.outputs.rust_library }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: release-*
+          path: target/in
+      - uses: actions/download-artifact@v8.0.2
+        with:
+          name: notices
+          path: target/in/notices
+      - run: bash .github/release.sh collect target/in target/dist
+      - uses: actions/attest-build-provenance@v4.2.2
+        with:
+          subject-checksums: target/dist.built
+      - uses: actions/upload-artifact@v7.0.2
+        with:
+          name: release
+          path: target/dist/*
+          if-no-files-found: error
+          retention-days: 30

@@ -1,0 +1,26 @@
+[package]
+name = "ermine-keenetic"
+description = "Keenetic integration for ermine: ndm, the web UI tunnel name, per-exit OpkgTun devices and DNS registration"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ermine-control = { workspace = true }
+ermine-core = { workspace = true }
+ermine-dns = { workspace = true }
+ermine-io = { workspace = true }
+ermine-net = { workspace = true }
+ipnet = { workspace = true }
+serde = { workspace = true }
+libc = { workspace = true }
+rustix = { workspace = true, features = ["fs"] }
+tracing = { workspace = true }
+
+[dev-dependencies]
+ermine-crypto = { workspace = true, features = ["test-support"] }
+
+[lints]
+workspace = true

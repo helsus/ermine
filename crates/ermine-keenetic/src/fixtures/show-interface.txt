@@ -1,0 +1,183 @@
+Interface, name = "ISP"
+               id: GigabitEthernet1
+            index: 1
+   interface-name: ISP
+             type: GigabitEthernet
+      description: Broadband connection
+           traits: Mac
+           traits: Ethernet
+           traits: Ip
+           traits: Ip6
+           traits: Supplicant
+           traits: EthernetIp
+           traits: MtkSfpEthernet
+             link: up
+        connected: yes
+            state: up
+              mtu: 1500
+  tx-queue-length: 2000
+       admin-only: no
+          address: 198.51.100.140
+             mask: 255.255.255.0
+           uptime: 78307
+           global: yes
+        defaultgw: yes
+         priority: 700
+   security-level: public
+             ipv6:
+            defaultgw: yes
+              mac: 02:00:00:00:00:43
+        auth-type: none
+             port, name = 0:
+                    id: GigabitEthernet1/0
+                 index: 0
+        interface-name: 0
+                 label: 0
+                  type: Port
+                  link: up
+                 speed: 1000
+                duplex: full
+      auto-negotiation: on
+          flow-control: on
+                   eee: off
+     cable-diagnostics: no
+            admin-only: no
+          summary:
+
+Interface, name = "0"
+                id: GigabitEthernet1/0
+             index: 0
+    interface-name: 0
+             label: 0
+              type: Port
+            traits: EthernetPort
+            traits: MtkSfpEthernetPort
+              link: up
+             speed: 1000
+            duplex: full
+  auto-negotiation: on
+      flow-control: on
+               eee: off
+               sfp:
+          transceiver: internal
+                combo: yes
+ cable-diagnostics: no
+        admin-only: no
+           summary:
+
+Interface, name = "AccessPoint"
+               id: WifiMaster0/AccessPoint0
+            index: 0
+   interface-name: AccessPoint
+             type: AccessPoint
+      description: Wi-Fi access point
+           traits: Wireless
+           traits: Mac
+           traits: Ethernet
+           traits: Ip
+           traits: Ip6
+           traits: Supplicant
+           traits: EthernetIp
+           traits: Wifi
+           traits: AccessPoint
+           traits: MtkAccessPoint
+             link: down
+        connected: no
+            state: down
+              mtu: 1500
+  tx-queue-length: 1000
+       admin-only: no
+            group: Home
+           usedby: Bridge0
+             ipv6:
+              mac: 02:00:00:00:00:42
+        auth-type: none
+       encryption: wpa2
+          summary:
+
+Interface, name = "Home"
+               id: Bridge0
+            index: 0
+   interface-name: Home
+             type: Bridge
+      description: Home network
+           traits: Mac
+           traits: Ethernet
+           traits: Ip
+           traits: Ip6
+           traits: Supplicant
+           traits: EthernetIp
+           traits: Bridge
+             link: up
+        connected: yes
+            state: up
+              mtu: 1500
+  tx-queue-length: 0
+       admin-only: no
+          address: 192.168.1.1
+             mask: 255.255.255.0
+           uptime: 315590
+           global: no
+   security-level: private
+             ipv6:
+              mac: 02:00:00:00:00:42
+        auth-type: none
+           bridge:
+            interface, link = no: GigabitEthernet0/Vlan1
+            interface, link = no: WifiMaster0/AccessPoint0
+            interface, link = no: WifiMaster1/AccessPoint0
+          summary:
+
+Interface, name = "Guest"
+               id: Bridge1
+            index: 1
+   interface-name: Guest
+             type: Bridge
+      description: Guest network
+           traits: Mac
+           traits: Ethernet
+           traits: Ip
+           traits: Ip6
+           traits: Supplicant
+           traits: EthernetIp
+           traits: Bridge
+             link: down
+        connected: no
+            state: down
+              mtu: 1500
+  tx-queue-length: 0
+       admin-only: no
+           global: no
+   security-level: protected
+             ipv6:
+              mac: 02:00:00:00:01:41
+        auth-type: none
+           bridge:
+            interface, link = no: GigabitEthernet0/Vlan3
+            interface, link = no: WifiMaster0/AccessPoint1
+            interface, link = no: WifiMaster1/AccessPoint1
+          summary:
+
+Interface, name = "OpkgTun0"
+           uptime: 1972
+               id: OpkgTun0
+            index: 0
+   interface-name: OpkgTun0
+             type: OpkgTun
+      description: Tailscale
+           traits: Ip
+           traits: Ip6
+           traits: OpkgTun
+             link: up
+        connected: yes
+            state: up
+              mtu: 1280
+  tx-queue-length: 128
+       admin-only: no
+          address: 100.64.0.10
+             mask: 255.255.255.255
+           global: no
+   security-level: private
+             ipv6:
+          summary:
+

@@ -1,0 +1,14 @@
+
+             date: Sat, 14 Nov 2026 21:05:36 GMT
+            agent: cli
+             user: root
+         checksum: 087394d5b8c236c029a715358cb586dc
+       easyconfig: no
+
+        fail-safe: 
+               action: 
+              unsaved: no
+            time-left: 0
+             rollback: no
+              blocked: no
+

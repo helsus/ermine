@@ -1,0 +1,39 @@
+[package]
+name = "ermine-control"
+description = "Control client for ermine: HTTP/2 over TS2021 Noise, registration, network maps, DERP map and DNS config"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ermine-core = { workspace = true }
+ermine-crypto = { workspace = true }
+ermine-dns = { workspace = true }
+ermine-tka = { workspace = true }
+base64 = { workspace = true }
+bytes = { workspace = true }
+h2 = { workspace = true }
+hex = { workspace = true }
+http = { workspace = true }
+ipnet = { workspace = true }
+rustix = { workspace = true }
+rustls = { workspace = true }
+ruzstd = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+tokio = { workspace = true, features = ["rt", "net", "time", "io-util", "sync", "macros"] }
+tokio-rustls = { workspace = true }
+tracing = { workspace = true }
+zeroize = { workspace = true }
+
+[dev-dependencies]
+ermine-core = { workspace = true, features = ["test-support"] }
+ermine-crypto = { workspace = true, features = ["test-support"] }
+ermine-tka = { workspace = true, features = ["test-support"] }
+tokio = { workspace = true, features = ["test-util"] }
+
+[lints]
+workspace = true

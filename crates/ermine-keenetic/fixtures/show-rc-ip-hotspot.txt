@@ -1,0 +1,16 @@
+
+           config, name = hotspot: 
+               config, name = host: 
+                      mac: 02:00:00:00:77:01
+                   access: permit
+
+                   config, name = permit, final = yes: 
+                       permit: yes
+
+                   config, name = policy, final = yes: 
+                       policy: p0pol
+
+               config, name = auto-register: 
+                   config, name = disable, final = yes: 
+                      disable: no
+

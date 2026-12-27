@@ -1,0 +1,43 @@
+[package]
+name = "ermine-engine"
+description = "The ermine daemon core: the WireGuard data plane, the control mailbox and status"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+default = ["keenetic"]
+keenetic = ["dep:ermine-keenetic"]
+# SIGPROF sampling profiler for hosts without perf_events.
+profiling = []
+
+[dependencies]
+ermine-control = { workspace = true }
+ermine-core = { workspace = true }
+ermine-crypto = { workspace = true }
+ermine-derp = { workspace = true }
+ermine-disco = { workspace = true }
+ermine-dns = { workspace = true }
+ermine-io = { workspace = true }
+ermine-keenetic = { workspace = true, optional = true }
+ermine-net = { workspace = true }
+ermine-wg = { workspace = true }
+ipnet = { workspace = true }
+libc = { workspace = true }
+rustix = { workspace = true, features = ["fs", "thread"] }
+signal-hook = { workspace = true }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+ermine-core = { workspace = true, features = ["test-support"] }
+ermine-crypto = { workspace = true, features = ["test-support"] }
+ermine-disco = { workspace = true, features = ["test-support"] }
+ermine-io = { workspace = true, features = ["test-support"] }
+ermine-wg = { workspace = true, features = ["test-support"] }
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

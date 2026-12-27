@@ -1,0 +1,36 @@
+# Everything `just check`, the labs and the router builds need, except the musl toolchains:
+# `just musl-toolchains` installs them.
+FROM docker.io/library/rust:1.100.1-slim-trixie@sha256:ad7ede69a91f2774ba938f9beeb7971568f056854f269b7be7b27cfb4d72062e
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      ca-certificates curl git less openssh-client procps \
+      build-essential clang gcc-mipsel-linux-gnu libc6-dev-mipsel-cross gcc-aarch64-linux-gnu libc6-dev-arm64-cross openssl pkg-config qemu-user shellcheck zstd \
+      dnsutils iperf3 iproute2 iptables iputils-ping miniupnpc miniupnpd-nftables nftables socat wireguard-tools \
+    && rm -rf /var/lib/apt/lists/*
+
+# renovate: datasource=github-release-attachments depName=cargo-bins/cargo-binstall
+ARG BINSTALL_AMD64=v1.31.0@sha256:de50c507b1af1c336d4d2f509af572a432a635d5555168d9990648a537ad4e1a
+# renovate: datasource=github-release-attachments depName=cargo-bins/cargo-binstall
+ARG BINSTALL_ARM64=v1.31.0@sha256:73c7779ddadec62e9186622613e2ac6c3afa5501b7dfbbefe06c095e053a54b9
+# renovate: datasource=github-release-attachments depName=cli/cli
+ARG GH_AMD64=v2.108.0@sha256:09e70fd99387e52be0194131aafbac111d3404970ccc0a936f77654bba5f691e
+# renovate: datasource=github-release-attachments depName=cli/cli
+ARG GH_ARM64=v2.108.0@sha256:46bb1b078dc84ce817b6a14dc1eeb3e1d7c7e6c16f61a84b73ed8a2f4466df02
+ARG TARGETARCH
+
+RUN rustup component add clippy rustfmt rust-src llvm-tools \
+    && case "${TARGETARCH}" in \
+         amd64) arch=x86_64 binstall="${BINSTALL_AMD64}" gh="${GH_AMD64}" ;; \
+         arm64) arch=aarch64 binstall="${BINSTALL_ARM64}" gh="${GH_ARM64}" ;; \
+         *) exit 1 ;; \
+       esac \
+    && gh_name="gh_$(echo "${gh%@*}" | tr -d v)_linux_${TARGETARCH}" \
+    && curl -fsSLo /tmp/binstall.tgz "https://github.com/cargo-bins/cargo-binstall/releases/download/${binstall%@*}/cargo-binstall-${arch}-unknown-linux-musl.tgz" \
+    && echo "${binstall#*:}  /tmp/binstall.tgz" | sha256sum -c - \
+    && tar -xzf /tmp/binstall.tgz -C /tmp cargo-binstall \
+    && /tmp/cargo-binstall -y --locked --disable-strategies compile --install-path /usr/local/bin \
+       just@1.60.0 cargo-deny@0.22.3 cargo-about@0.9.3 cargo-auditable@0.7.8 cargo-nextest@0.9.154 cargo-fuzz@0.13.2 just-lsp@0.13.1 zizmor@1.33.1 \
+    && curl -fsSLo /tmp/gh.tgz "https://github.com/cli/cli/releases/download/${gh%@*}/${gh_name}.tar.gz" \
+    && echo "${gh#*:}  /tmp/gh.tgz" | sha256sum -c - \
+    && tar -xzf /tmp/gh.tgz -C /usr/local/bin --strip-components=2 "${gh_name}/bin/gh" \
+    && rm -rf /tmp/binstall.tgz /tmp/cargo-binstall /tmp/gh.tgz /usr/local/cargo/registry /usr/local/cargo/git

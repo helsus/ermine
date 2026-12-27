@@ -1,0 +1,298 @@
+interface, name = ISP: 
+  id: GigabitEthernet1
+  index: 1
+  interface-name: ISP
+  type: GigabitEthernet
+  description: Broadband connection
+  traits: Mac
+    : Mac
+  traits: Ethernet
+    : Ethernet
+  traits: Ip
+    : Ip
+  traits: Ip6
+    : Ip6
+  traits: Supplicant
+    : Supplicant
+  traits: EthernetIp
+    : EthernetIp
+  traits: MtkSfpEthernet
+    : MtkSfpEthernet
+  link: up
+  connected: yes
+  state: up
+  mtu: 1500
+  tx-queue-length: 2000
+  admin-only: no
+  address: 198.51.100.140
+  mask: 255.255.255.0
+  uptime: 87408
+  global: yes
+  defaultgw: yes
+  priority: 700
+  security-level: public
+  ipv6: 
+    addresses: 
+      address: 2001:db8:3::43
+      prefix-length: 64
+      proto: SLAAC
+      valid-lifetime: infinite
+    addresses: 
+      address: 2001:db8:1::43
+      prefix-length: 64
+      proto: SLAAC
+      valid-lifetime: 517971
+    addresses: 
+      address: fe80::43
+      prefix-length: 64
+      proto: KERNEL
+      valid-lifetime: infinite
+    defaultgw: yes
+  mac: 02:00:00:00:00:43
+  auth-type: none
+  port, name = 0: 
+    id: GigabitEthernet1/0
+    index: 0
+    interface-name: 0
+    label: 0
+    type: Port
+    traits: EthernetPort
+      : EthernetPort
+    traits: MtkSfpEthernetPort
+      : MtkSfpEthernetPort
+    link: up
+    speed: 1000
+    duplex: full
+    auto-negotiation: on
+    flow-control: on
+    eee: off
+    sfp: 
+      transceiver: internal
+      combo: yes
+    cable-diagnostics: no
+    admin-only: no
+  summary: 
+    layer: 
+      conf: running
+      link: running
+      ipv4: running
+      ipv6: running
+      ctrl: running
+interface, name = 0: 
+  id: GigabitEthernet1/0
+  index: 0
+  interface-name: 0
+  label: 0
+  type: Port
+  traits: EthernetPort
+    : EthernetPort
+  traits: MtkSfpEthernetPort
+    : MtkSfpEthernetPort
+  link: up
+  speed: 1000
+  duplex: full
+  auto-negotiation: on
+  flow-control: on
+  eee: off
+  sfp: 
+    transceiver: internal
+    combo: yes
+  cable-diagnostics: no
+  admin-only: no
+  summary: 
+    layer: 
+      conf: running
+      link: running
+interface, name = AccessPoint: 
+  id: WifiMaster0/AccessPoint0
+  index: 0
+  interface-name: AccessPoint
+  type: AccessPoint
+  description: Wi-Fi access point
+  traits: Wireless
+    : Wireless
+  traits: Mac
+    : Mac
+  traits: Ethernet
+    : Ethernet
+  traits: Ip
+    : Ip
+  traits: Ip6
+    : Ip6
+  traits: Supplicant
+    : Supplicant
+  traits: EthernetIp
+    : EthernetIp
+  traits: Wifi
+    : Wifi
+  traits: AccessPoint
+    : AccessPoint
+  traits: MtkAccessPoint
+    : MtkAccessPoint
+  link: down
+  connected: no
+  state: down
+  mtu: 1500
+  tx-queue-length: 1000
+  admin-only: no
+  group: Home
+  usedby: Bridge0
+    : Bridge0
+  ipv6: 
+  mac: 02:00:00:00:00:42
+  auth-type: none
+  encryption: wpa2
+  summary: 
+    layer: 
+      conf: disabled
+      link: disabled
+      ctrl: disabled
+interface, name = Home: 
+  id: Bridge0
+  index: 0
+  interface-name: Home
+  type: Bridge
+  description: Home network
+  traits: Mac
+    : Mac
+  traits: Ethernet
+    : Ethernet
+  traits: Ip
+    : Ip
+  traits: Ip6
+    : Ip6
+  traits: Supplicant
+    : Supplicant
+  traits: EthernetIp
+    : EthernetIp
+  traits: Bridge
+    : Bridge
+  link: up
+  connected: yes
+  state: up
+  mtu: 1500
+  tx-queue-length: 0
+  admin-only: no
+  address: 192.168.1.1
+  mask: 255.255.255.0
+  uptime: 324691
+  global: no
+  security-level: private
+  ipv6: 
+    addresses: 
+      address: fd00::42
+      prefix-length: 64
+      proto: SLAAC
+      valid-lifetime: infinite
+    addresses: 
+      address: 2001:db8:2::42
+      prefix-length: 64
+      proto: SLAAC
+      valid-lifetime: 36798
+    addresses: 
+      address: fe80::42
+      prefix-length: 64
+      proto: KERNEL
+      valid-lifetime: infinite
+  mac: 02:00:00:00:00:42
+  auth-type: none
+  bridge: 
+    interface, link = no: GigabitEthernet0/Vlan1
+      : GigabitEthernet0/Vlan1
+    interface, link = no: WifiMaster0/AccessPoint0
+      : WifiMaster0/AccessPoint0
+    interface, link = no: WifiMaster1/AccessPoint0
+      : WifiMaster1/AccessPoint0
+  summary: 
+    layer: 
+      conf: running
+      link: running
+      ipv4: running
+      ipv6: running
+      ctrl: running
+interface, name = Guest: 
+  id: Bridge1
+  index: 1
+  interface-name: Guest
+  type: Bridge
+  description: Guest network
+  traits: Mac
+    : Mac
+  traits: Ethernet
+    : Ethernet
+  traits: Ip
+    : Ip
+  traits: Ip6
+    : Ip6
+  traits: Supplicant
+    : Supplicant
+  traits: EthernetIp
+    : EthernetIp
+  traits: Bridge
+    : Bridge
+  link: down
+  connected: no
+  state: down
+  mtu: 1500
+  tx-queue-length: 0
+  admin-only: no
+  global: no
+  security-level: protected
+  ipv6: 
+  mac: 02:00:00:00:01:41
+  auth-type: none
+  bridge: 
+    interface, link = no: GigabitEthernet0/Vlan3
+      : GigabitEthernet0/Vlan3
+    interface, link = no: WifiMaster0/AccessPoint1
+      : WifiMaster0/AccessPoint1
+    interface, link = no: WifiMaster1/AccessPoint1
+      : WifiMaster1/AccessPoint1
+  summary: 
+    layer: 
+      conf: disabled
+      link: disabled
+      ipv4: disabled
+      ipv6: disabled
+      ctrl: disabled
+interface, name = OpkgTun0: 
+  uptime: 244
+  id: OpkgTun0
+  index: 0
+  interface-name: OpkgTun0
+  type: OpkgTun
+  description: Tailscale
+  traits: Ip
+    : Ip
+  traits: Ip6
+    : Ip6
+  traits: OpkgTun
+    : OpkgTun
+  link: up
+  connected: yes
+  state: up
+  mtu: 1280
+  tx-queue-length: 128
+  admin-only: no
+  address: 100.64.0.10
+  mask: 255.255.255.255
+  global: no
+  security-level: private
+  ipv6: 
+    addresses: 
+      address: fd7a:115c:a1e0::10
+      prefix-length: 128
+      proto: STATIC
+      valid-lifetime: infinite
+    addresses: 
+      address: fe80::10
+      prefix-length: 64
+      proto: KERNEL
+      valid-lifetime: infinite
+  summary: 
+    layer: 
+      conf: running
+      link: running
+      ipv4: running
+      ipv6: running
+      ctrl: running

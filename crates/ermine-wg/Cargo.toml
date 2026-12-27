@@ -1,0 +1,25 @@
+[package]
+name = "ermine-wg"
+description = "WireGuard protocol for ermine: Noise handshake, sessions, cookies, timers and the wire format"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# Test-only entry points (`decapsulate`, raw session access) for dependants' tests.
+test-support = ["ermine-crypto/test-support"]
+
+[dependencies]
+ermine-crypto = { workspace = true }
+libc = { workspace = true }
+zeroize = { workspace = true }
+
+[dev-dependencies]
+ermine-crypto = { workspace = true, features = ["test-support"] }
+hex = { workspace = true }
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

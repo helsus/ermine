@@ -1,0 +1,13 @@
+HTTP/1.1 100 Continue
+
+HTTP/1.1 200 OK
+content-type: application/dns-message
+Transfer-Encoding: chunked
+
+2
+ab
+1;e
+c
+0
+T: v
+

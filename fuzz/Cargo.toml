@@ -1,0 +1,166 @@
+[package]
+name = "ermine-fuzz"
+version = "0.0.0"
+publish = false
+edition = "2024"
+license = "MIT OR Apache-2.0"
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4.13"
+base64 = "0.23.1"
+serde_json = "1.0.157"
+# The crates under test. This workspace is separate: its features never reach the daemon's build.
+ermine-control = { path = "../crates/ermine-control" }
+ermine-core = { path = "../crates/ermine-core" }
+ermine-crypto = { path = "../crates/ermine-crypto" }
+ermine-derp = { path = "../crates/ermine-derp" }
+ermine-disco = { path = "../crates/ermine-disco", features = ["test-support"] }
+ermine-dns = { path = "../crates/ermine-dns" }
+ermine-io = { path = "../crates/ermine-io" }
+ermine-tka = { path = "../crates/ermine-tka" }
+ermine-wg = { path = "../crates/ermine-wg", features = ["test-support"] }
+
+[[bin]]
+name = "packet"
+path = "fuzz_targets/packet.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "flows"
+path = "fuzz_targets/flows.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "discovery"
+path = "fuzz_targets/discovery.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "control"
+path = "fuzz_targets/control.rs"
+test = false
+doc = false
+bench = false
+
+[workspace]
+
+[[bin]]
+name = "offload"
+path = "fuzz_targets/offload.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "exit_nat"
+path = "fuzz_targets/exit_nat.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "cmsg"
+path = "fuzz_targets/cmsg.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "transport"
+path = "fuzz_targets/transport.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "handshake"
+path = "fuzz_targets/handshake.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "tka"
+path = "fuzz_targets/tka.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "map_frames"
+path = "fuzz_targets/map_frames.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "map_stream"
+path = "fuzz_targets/map_stream.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "derp"
+path = "fuzz_targets/derp.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "portmap"
+path = "fuzz_targets/portmap.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "doh"
+path = "fuzz_targets/doh.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "http1"
+path = "fuzz_targets/http1.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "dns_proxy"
+path = "fuzz_targets/dns_proxy.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "relay"
+path = "fuzz_targets/relay.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "stun"
+path = "fuzz_targets/stun.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "release"
+path = "fuzz_targets/release.rs"
+test = false
+doc = false
+bench = false

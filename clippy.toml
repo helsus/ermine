@@ -1,0 +1,15 @@
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+# Runtime tasks never block or resolve names: tokio would use its blocking pool, and dropping a
+# runtime waits for that pool.
+disallowed-methods = [
+    { path = "tokio::task::spawn_blocking", reason = "no blocking pool; use a thread and a channel" },
+    { path = "tokio::task::block_in_place", reason = "no blocking in tasks", allow-invalid = true },
+    { path = "tokio::runtime::Handle::spawn_blocking", reason = "no blocking pool; use a thread and a channel" },
+    { path = "tokio::runtime::Runtime::spawn_blocking", reason = "no blocking pool; use a thread and a channel" },
+    { path = "tokio::task::JoinSet::spawn_blocking", reason = "no blocking pool; use a thread and a channel" },
+    { path = "tokio::net::lookup_host", reason = "resolves on the blocking pool" },
+    { path = "tokio::net::TcpStream::connect", reason = "may resolve a name; use ermine_core::rt::connect_any" },
+    { path = "tokio::net::UdpSocket::connect", reason = "may resolve a name; use a socket2 or std socket connected to a SocketAddr" },
+]

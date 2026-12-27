@@ -1,0 +1,73 @@
+[graph]
+targets = [
+    "x86_64-unknown-linux-gnu",
+    "aarch64-unknown-linux-gnu",
+    "mipsel-unknown-linux-gnu",
+    "aarch64-unknown-linux-musl",
+    "mipsel-unknown-linux-musl",
+]
+all-features = true
+
+[advisories]
+unmaintained = "all"
+ignore = []
+
+[licenses]
+confidence-threshold = 0.93
+allow = [
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "BSD-3-Clause",
+    "ISC",
+    "MIT",
+    "Unicode-3.0",
+]
+exceptions = [
+    # LLVM's libFuzzer license, only in the fuzz harness.
+    { name = "libfuzzer-sys", allow = ["NCSA"] },
+]
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+# The crates of this repository are unpublished and have no version.
+allow-wildcard-paths = true
+highlight = "all"
+deny = [
+    { name = "io-uring", reason = "The packet path uses batched syscalls only." },
+    { name = "aws-lc-sys", reason = "rustls uses ring." },
+    { name = "openssl-sys", reason = "Use the Rust TLS stack and avoid a system OpenSSL dependency." },
+    # The packet path (ermine-io, ermine-wg, ermine-crypto, ermine-net, ermine-derp) uses threads.
+    { name = "tokio", wrappers = ["ermine-core", "ermine-control", "ermine-dns", "ermine-disco", "ermine-localapi", "h2", "tokio-rustls", "tokio-util"], reason = "Only control-plane crates run on the runtime." },
+]
+
+# Build scripts run on the build machine: review a dependency that gains one.
+[bans.build]
+allow-build-scripts = [
+    "cpufeatures",
+    "curve25519-dalek",
+    "ermine-crypto",
+    "getrandom",
+    "httparse",
+    "libc",
+    "libcrux-intrinsics",
+    "libcrux-ml-kem",
+    "libcrux-sha3",
+    "libfuzzer-sys",
+    "proc-macro2",
+    "quote",
+    "ring",
+    "rustix",
+    "rustls",
+    "serde",
+    "serde_core",
+    "serde_json",
+    "signal-hook",
+    "thiserror",
+    "zmij",
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

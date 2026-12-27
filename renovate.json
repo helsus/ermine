@@ -1,0 +1,183 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": [
+    "config:best-practices",
+    ":semanticCommitsDisabled"
+  ],
+  "ignorePresets": [
+    ":pinDevDependencies"
+  ],
+  "minimumReleaseAge": "3 days",
+  "minimumReleaseAgePackageManagerSync": true,
+  "toolSettings": {
+    "minimumReleaseAgeExcludeSecurityUpdates": true
+  },
+  "osvVulnerabilityAlerts": true,
+  "customDatasources": {
+    "crosstool-ng": {
+      "description": "The versions of a package that crosstool-NG knows",
+      "defaultRegistryUrlTemplate": "https://api.github.com/repos/crosstool-ng/crosstool-ng/contents/packages/{{packageName}}",
+      "transformTemplates": [
+        "{\"releases\": $[type=\"dir\"].{\"version\": name}}"
+      ]
+    },
+    "tailscale": {
+      "description": "Versions with binaries: some tags have none",
+      "defaultRegistryUrlTemplate": "https://pkgs.tailscale.com/stable/?mode=json",
+      "transformTemplates": [
+        "{\"releases\": [{\"version\": TarballsVersion}]}"
+      ]
+    },
+    "openwrt": {
+      "description": "The stable release",
+      "defaultRegistryUrlTemplate": "https://downloads.openwrt.org/.versions.json",
+      "transformTemplates": [
+        "{\"releases\": [{\"version\": stable_version}]}"
+      ]
+    }
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Versions under a `# renovate: datasource=... depName=...` comment",
+      "managerFilePatterns": [
+        "/^Justfile$/",
+        "/^Cargo\\.toml$/",
+        "/^xtask/src/[^/]+\\.rs$/"
+      ],
+      "matchStrings": [
+        "(?:#|//)\\s*renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)( versioning=(?<versioning>\\S+))?( extractVersion=(?<extractVersion>\\S+))?\\s*\\n[^\\n]*?=\\s*\"?(?<currentValue>[^\\s\";@]+)\"?;?\\n"
+      ]
+    },
+    {
+      "customType": "regex",
+      "description": "Release files pinned as VERSION@sha256:HASH",
+      "managerFilePatterns": [
+        "/(^|/|\\.)Containerfile$/",
+        "/^xtask/src/[^/]+\\.rs$/"
+      ],
+      "matchStrings": [
+        "renovate: datasource=(?<datasource>github-release-attachments) depName=(?<depName>\\S+)\\n[^\\n]*?=\\s*\"?(?<currentValue>v[^@\\s]+)@sha256:(?<currentDigest>[a-f0-9]{64})"
+      ]
+    },
+    {
+      "customType": "regex",
+      "description": "Git commits",
+      "managerFilePatterns": [
+        "/^xtask/src/[^/]+\\.rs$/"
+      ],
+      "matchStrings": [
+        "renovate: datasource=(?<datasource>git-refs) depName=(?<depName>\\S+) branch=(?<currentValue>\\S+)\\n[^\\n]*?=\\s*\"(?<currentDigest>[a-f0-9]{40})\""
+      ]
+    },
+    {
+      "customType": "regex",
+      "description": "Runner labels in a matrix: the github-actions manager reads only runs-on",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/[^/]+\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "runner: (?<depName>ubuntu)-(?<currentValue>\\d+\\.\\d+(-arm)?)\\b"
+      ],
+      "datasourceTemplate": "github-runners"
+    },
+    {
+      "customType": "regex",
+      "description": "Cargo tools installed by cargo-binstall in the dev container. Exact pins: Cargo versioning reads 1.2.3 as ^1.2.3",
+      "managerFilePatterns": [
+        "/^\\.devcontainer/Containerfile$/"
+      ],
+      "matchStringsStrategy": "recursive",
+      "matchStrings": [
+        "cargo-binstall -y [^\\n]*\\\\\\n[^\\n]+",
+        "\\s(?<depName>[a-z][a-z0-9_-]*)@(?<currentValue>\\d+\\.\\d+\\.\\d+)"
+      ],
+      "datasourceTemplate": "crate",
+      "versioningTemplate": "semver"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "Renovate also refreshes actions.lock",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchDepTypes": [
+        "action"
+      ],
+      "groupName": "actions"
+    },
+    {
+      "description": "This takes a version, not a digest",
+      "matchFileNames": [
+        "Cargo.toml"
+      ],
+      "pinDigests": false
+    },
+    {
+      "description": "rust-toolchain.toml, rust-version and the dev container image in one PR",
+      "matchPackageNames": [
+        "docker.io/library/rust",
+        "rust"
+      ],
+      "groupName": "rust"
+    },
+    {
+      "description": "One nightly everywhere; a new one monthly is enough",
+      "matchPackageNames": [
+        "rust-nightly"
+      ],
+      "groupName": "rust nightly",
+      "schedule": [
+        "* * 1 * *"
+      ]
+    },
+    {
+      "description": "No release dates: an age limit would hold these forever",
+      "matchDatasources": [
+        "git-refs",
+        "custom.*"
+      ],
+      "minimumReleaseAge": null
+    },
+    {
+      "description": "The C toolchains. CI fails until the hashes of a new OpenWrt are in xtask/src/toolchains.rs",
+      "matchDatasources": [
+        "git-refs",
+        "custom.crosstool-ng",
+        "custom.openwrt"
+      ],
+      "separateMajorMinor": false,
+      "schedule": [
+        "* * 1 * *"
+      ],
+      "groupName": "toolchains"
+    },
+    {
+      "description": "Only 24.04 has the mipsel cross compilers",
+      "matchDatasources": [
+        "github-runners"
+      ],
+      "matchCurrentValue": "/^24\\.04$/",
+      "enabled": false
+    },
+    {
+      "description": "Tool versions: CI and the dev container move together",
+      "matchManagers": [
+        "custom.regex",
+        "github-actions"
+      ],
+      "matchDatasources": [
+        "crate"
+      ],
+      "groupName": "cargo tools"
+    },
+    {
+      "description": "All crates in one PR",
+      "matchManagers": [
+        "cargo"
+      ],
+      "groupName": "crates"
+    }
+  ]
+}

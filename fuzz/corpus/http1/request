@@ -1,0 +1,4 @@
+POST /localapi/v0/ping?ip=100.64.0.2 HTTP/1.1
+Host: local-tailscaled.sock
+Content-Length: 0
+

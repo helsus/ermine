@@ -1,0 +1,12 @@
+#!/bin/sh
+# On an upgrade, postinst restarts it.
+[ "$1" = upgrade ] && exit 0
+# opkg --force-reinstall runs remove, then postinst: the marker lets postinst start it again.
+INIT=/opt/etc/init.d/S99ermine
+# Every user can write to /tmp: never through a planted link.
+rm -f /tmp/ermine.removed
+[ "$($INIT check)" = alive ] && (set -C && : >/tmp/ermine.removed) 2>/dev/null
+$INIT stop
+/opt/sbin/ermine keenetic-sweep
+echo "ermine: run ndmc -c 'system configuration save' so that a reboot brings nothing of it back"
+exit 0

@@ -1,0 +1,165 @@
+[workspace]
+members = ["crates/*", "xtask"]
+# Plain `cargo build` and `cargo test` act on the daemon.
+default-members = ["crates/ermine"]
+resolver = "3"
+
+[workspace.package]
+# The version is in VERSION: here, it would change the code of every build.
+version = "0.0.0"
+edition = "2024"
+# renovate: datasource=docker depName=rust
+rust-version = "1.101"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[workspace.dependencies]
+ermine-crypto = { path = "crates/ermine-crypto" }
+ermine-mlkem = { path = "crates/ermine-mlkem" }
+ermine-core = { path = "crates/ermine-core" }
+ermine-wg = { path = "crates/ermine-wg" }
+ermine-io = { path = "crates/ermine-io" }
+ermine-tka = { path = "crates/ermine-tka" }
+ermine-control = { path = "crates/ermine-control" }
+ermine-net = { path = "crates/ermine-net" }
+ermine-dns = { path = "crates/ermine-dns" }
+ermine-derp = { path = "crates/ermine-derp" }
+ermine-disco = { path = "crates/ermine-disco" }
+ermine-keenetic = { path = "crates/ermine-keenetic" }
+ermine-engine = { path = "crates/ermine-engine", default-features = false }
+ermine-localapi = { path = "crates/ermine-localapi", default-features = false }
+ermine-app = { path = "crates/ermine-app", default-features = false }
+thiserror = "2.0.21"
+rustix = { version = "1.1.7", features = ["event", "pipe", "process", "system"] }
+signal-hook = { version = "0.4.6", default-features = false }
+ruzstd = { version = "0.9.1", default-features = false, features = ["std"] }
+zeroize = { version = "1.9.2", features = ["derive"] }
+base64 = "0.23.1"
+hex = "0.4.3"
+httparse = { version = "1.10.1", default-features = false }
+percent-encoding = "2.3.2"
+rustls = { version = "0.23.49", default-features = false, features = ["std", "tls12"] }
+rustls-webpki = { version = "0.103.17", default-features = false }
+libcrux-ml-kem = { version = "=0.0.13", default-features = false, features = ["mlkem768"] }
+ring = { version = "0.17.14", default-features = false, features = ["alloc"] }
+getrandom = { version = "0.4.4", features = ["std"] }
+ipnet = { version = "2.12.3", features = ["serde"] }
+libc = "0.2.192"
+serde = { version = "1.0.230", features = ["derive"] }
+postcard = { version = "1.2.0", default-features = false, features = ["use-std"] }
+serde_json = { version = "1.0.157", features = ["raw_value"] }
+argon2 = { version = "0.6.0", default-features = false }
+# size_opt: only the KDF uses BLAKE2b.
+blake2 = { version = "0.11.0", default-features = false, features = ["size_opt", "zeroize"] }
+chacha20 = { version = "0.10.2", default-features = false, features = ["xchacha", "zeroize"] }
+chacha20poly1305 = { version = "0.11.0", default-features = false, features = ["alloc"] }
+hkdf = { version = "0.13.0", default-features = false }
+poly1305 = { version = "0.9.1", default-features = false, features = ["zeroize"] }
+salsa20 = { version = "0.11.0", default-features = false, features = ["zeroize"] }
+x25519-dalek = { version = "3.0.0", default-features = false, features = ["zeroize"] }
+lexopt = "0.3.2"
+tokio = { version = "1.55.0", default-features = false }
+tokio-rustls = { version = "0.26.6", default-features = false }
+h2 = "0.4.21"
+http = "1.6.0"
+bytes = "1.12.2"
+# Only the logging macros: ermine-core has its own subscriber (log/).
+tracing = { version = "0.1.45", default-features = false, features = ["std"] }
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+unsafe_op_in_unsafe_fn = "deny"
+# In a private module, use `pub(crate)` instead of `pub`.
+unreachable_pub = "warn"
+
+[workspace.lints.clippy]
+undocumented_unsafe_blocks = "warn"
+multiple_unsafe_ops_per_block = "warn"
+all = { level = "warn", priority = -2 }
+pedantic = { level = "warn", priority = -1 }
+# `all` must not weaken Clippy's correctness errors.
+correctness = { level = "deny", priority = -1 }
+dbg_macro = "warn"
+todo = "warn"
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+unreachable = "deny"
+# `Instant - Duration` panics when the result is before the boot.
+unchecked_time_subtraction = "warn"
+large_stack_arrays = "warn"
+large_futures = "warn"
+format_push_string = "warn"
+# API-documentation lints: the crates are internal, and `pub` only serves sibling crates.
+must_use_candidate = "allow"
+return_self_not_must_use = "allow"
+new_without_default = "allow"
+len_without_is_empty = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+module_name_repetitions = "allow"
+
+[workspace.lints.rustdoc]
+broken_intra_doc_links = "deny"
+
+[profile.release]
+opt-level = "z"
+lto = "fat"
+codegen-units = 1
+panic = "abort"
+strip = "symbols"
+
+# The packet path and the handshakes.
+[profile.release.package.ermine]
+opt-level = 3
+[profile.release.package.ermine-core]
+opt-level = "s"
+[profile.release.package.ermine-crypto]
+opt-level = 3
+[profile.release.package.ermine-derp]
+opt-level = "s"
+[profile.release.package.ermine-engine]
+opt-level = "s"
+[profile.release.package.ermine-io]
+opt-level = 3
+[profile.release.package.ermine-wg]
+opt-level = 3
+[profile.release.package.ring]
+opt-level = "s"
+[profile.release.package.blake2]
+opt-level = 3
+[profile.release.package.curve25519-dalek]
+opt-level = 3
+
+[profile.profiling]
+inherits = "release"
+debug = "line-tables-only"
+strip = "none"
+[profile.profiling.package.ermine]
+strip = "none"
+
+# The slowest tests are crypto and DERP records, under QEMU most of all.
+[profile.dev.package.ermine-crypto]
+opt-level = 2
+[profile.dev.package.ermine-derp]
+opt-level = 2
+# Unoptimised it needs over 512 KiB of stack.
+[profile.dev.package.libcrux-ml-kem]
+opt-level = 2
+[profile.dev.package.libcrux-sha3]
+opt-level = 2
+[profile.dev.package.argon2]
+opt-level = 2
+[profile.dev.package.blake2]
+opt-level = 2
+[profile.dev.package.curve25519-dalek]
+opt-level = 2
+[profile.dev.package.chacha20]
+opt-level = 2
+[profile.dev.package.poly1305]
+opt-level = 2
+# P-384 is portable C on MIPS.
+[profile.dev.package.ring]
+opt-level = 2
+[profile.dev.package.salsa20]
+opt-level = 2

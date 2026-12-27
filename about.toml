@@ -1,0 +1,39 @@
+# The licenses of the crates in the released binaries, for `just crate-notices`.
+# In order of preference; deny.toml decides what is allowed.
+accepted = [
+    "MIT",
+    "ISC",
+    "BSD-3-Clause",
+    "Unicode-3.0",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+]
+targets = [
+    "x86_64-unknown-linux-gnu",
+    "aarch64-unknown-linux-musl",
+    "mipsel-unknown-linux-musl",
+]
+ignore-build-dependencies = true
+ignore-dev-dependencies = true
+private = { ignore = true }
+
+# Otherwise each source file of ring counts as its own license.
+[ring.clarify]
+license = "Apache-2.0 AND ISC"
+
+[[ring.clarify.files]]
+path = "LICENSE-BoringSSL"
+license = "Apache-2.0"
+checksum = "005fc765ddc5115da796cca915baa9557abae13ff35e0a47c47affc56f6c414d"
+
+[[ring.clarify.files]]
+path = "LICENSE-other-bits"
+license = "ISC"
+checksum = "f025ccfb7dfb6bdfedc75ca0f67acc69e6fb4998143d834f7c2f38a29989680f"
+
+[[ring.clarify.files]]
+path = "crypto/fipsmodule/ec/ecp_nistz384.h"
+license = "ISC"
+start = "/* Copyright (c) 2014, Intel"
+end = "OF THIS SOFTWARE. */"
+checksum = "1f6e55e48a7dc93660e034e5c72572e464353ebe46b7af6ae5c065e55277ff25"

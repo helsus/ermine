@@ -1,0 +1,23 @@
+
+           config, name = dns-proxy: 
+               config, name = rebind-protect: 
+                     auto: yes
+
+               config, name = filter: 
+                   config, name = profile: 
+                         name: p0p
+
+                       config, name = dns53: 
+                           config, name = upstream: 
+                              address: 192.0.2.53
+
+                       config, name = intercept: 
+                           config, name = enable, final = yes: 
+                               enable: yes
+
+                   config, name = assign: 
+                       config, name = interface: 
+                           config, name = profile: 
+                            interface: OpkgTun0
+                              profile: p0p
+

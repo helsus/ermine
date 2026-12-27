@@ -1,0 +1,420 @@
+#!/bin/sh
+# Entware start script. Settings: /opt/etc/ermine.conf.
+
+# ndm and rc.unslung set different PATHs, and ermine runs iptables by name.
+PATH=/opt/sbin:/opt/bin:/opt/usr/sbin:/opt/usr/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export PATH
+
+BIN=/opt/sbin/ermine
+CONF=/opt/etc/ermine.conf
+LOG=/tmp/ermine.log
+LOG_MAX=524288
+PIDF=/tmp/ermine.pid
+# The daemon's pid and start time.
+DAEMONF=/tmp/ermine.daemon
+VERF=/tmp/ermine.version
+ENABLED=no
+SERVER=
+# The shell may have set its own.
+HOSTNAME=
+WAN=
+LAN_ACCESS=no
+MAGIC_DNS=no
+WEB_UI=no
+EXIT_NODES=
+ADVERTISE_ROUTES=
+ADVERTISE_EXIT_NODE=no
+ERMINE_ARGS=
+ERMINE_LOG=auto
+DEVLOG=/dev/log
+# After this many seconds of running, the restart waits start over.
+LOSS_CALM=600
+CRASH_CALM=600
+# Seconds between log trims.
+TRIM_EVERY=300
+# A syntax error in $CONF would end this script, stop and check too.
+# Not /bin/sh: on KeeneticOS that is a wrapper without -n.
+BROKEN=
+if [ -f "$CONF" ]; then
+    # shellcheck source=/dev/null
+    if sh -n "$CONF" 2>/dev/null; then . "$CONF"; else BROKEN=1; fi
+fi
+[ -n "$ERMINE_LOG_LEVEL" ] && export ERMINE_LOG_LEVEL
+# KeeneticOS keeps its POSIX time zone in /etc/TZ, for log timestamps.
+if [ -z "${TZ+x}" ] && [ -r /etc/TZ ]; then
+    TZ=$(cat /etc/TZ)
+    export TZ
+fi
+
+# Whether setting $1 with value $2 is on.
+on() {
+    case "$2" in
+        yes) return 0 ;;
+        no | '') return 1 ;;
+    esac
+    echo "ermine: $1 in $CONF must be yes or no, not '$2'" >&2
+    exit 2
+}
+
+# Runs `ermine $1` with the settings, then the other arguments.
+ermine() {
+    if [ -n "$BROKEN" ]; then
+        sh -n "$CONF"
+        exit 2
+    fi
+    cmd=$1
+    shift
+    set -f
+    # shellcheck disable=SC2086 # Split into words.
+    set -- $ERMINE_ARGS "$@"
+    set +f
+    if [ "$cmd" != login ]; then
+        on ADVERTISE_EXIT_NODE "$ADVERTISE_EXIT_NODE" && set -- --advertise-exit-node "$@"
+        [ -n "$ADVERTISE_ROUTES" ] && set -- --advertise-routes "$ADVERTISE_ROUTES" "$@"
+        [ -n "$EXIT_NODES" ] && set -- --keenetic-exits "$EXIT_NODES" "$@"
+        on WEB_UI "$WEB_UI" && set -- --keenetic-ui "$@"
+        on LAN_ACCESS "$LAN_ACCESS" && set -- --snat-lan "$@"
+        on MAGIC_DNS "$MAGIC_DNS" && set -- --accept-dns "$@"
+        [ -n "$WAN" ] && set -- --underlay-interface "$WAN" "$@"
+    fi
+    [ -n "$HOSTNAME" ] && set -- --hostname "$HOSTNAME" "$@"
+    [ -n "$SERVER" ] && set -- --server "$SERVER" "$@"
+    exec "$BIN" "$cmd" "$@"
+}
+
+# Where this start logs: syslog or file.
+logmode() {
+    case "$ERMINE_LOG" in
+        file) echo file ;;
+        syslog) echo syslog ;;
+        *) if [ -S "$DEVLOG" ]; then echo syslog; else echo file; fi ;;
+    esac
+}
+
+# A supervisor line: to syslog when the daemon logs there, else to $LOG.
+say() {
+    if [ "$(logmode)" = syslog ] && command -v logger >/dev/null 2>&1; then
+        logger -p daemon.notice -t ermine "$1"
+    else
+        echo "$1" >>"$LOG"
+    fi
+}
+
+# Every user can write to /tmp: removes a link or another user's file at our paths.
+claim() {
+    for f in "$LOG" "$PIDF" "$DAEMONF"; do
+        if [ -L "$f" ] || { [ -e "$f" ] && [ ! -O "$f" ]; }; then rm -f "$f"; fi
+    done
+    # Private: it may hold a login URL.
+    [ -e "$LOG" ] || (umask 077 && set -C && : >"$LOG") 2>/dev/null
+    # Someone put a link back: no log rather than a write through it.
+    if [ -L "$LOG" ] || [ ! -O "$LOG" ]; then LOG=/dev/null; fi
+}
+
+# Writes line $2 to a new file $1, never through a link.
+put() {
+    rm -f "$1"
+    (set -C && echo "$2" >"$1") 2>/dev/null
+}
+
+# Zombies count as gone: some init processes, such as a container's, never reap them.
+running() {
+    kill -0 "$1" 2>/dev/null || return 1
+    st=$(sed 's/.*) //' "/proc/$1/stat" 2>/dev/null)
+    [ "${st%% *}" != Z ]
+}
+
+# The pid file may outlive its process, and another process may get the pid.
+alive() {
+    pid=$(cat "$PIDF" 2>/dev/null) && [ -n "$pid" ] && running "$pid" &&
+        tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null | grep -q ermine
+}
+
+# Sets $id to "PID START" of process $1 (or self), which names one process since boot, and $parent.
+# In a subshell, $$ and $PPID are the script's.
+ident() {
+    read -r line 2>/dev/null <"/proc/$1/stat" || return 1
+    # shellcheck disable=SC2086 # Split into fields.
+    set -- "${line%% *}" ${line##*) }
+    parent=$3
+    id="$1 ${21}"
+    [ "$2" != Z ]
+}
+
+# Whether the last daemon runs, which outlives a killed supervisor.
+daemon() {
+    dpid=$(cat "$DAEMONF" 2>/dev/null) && [ -n "$dpid" ] && ident "${dpid%% *}" &&
+        [ "$id" = "$dpid" ]
+}
+
+# Stops the daemon that a killed supervisor left.
+quell() {
+    daemon && reap "${dpid%% *}"
+}
+
+# Seconds since boot: the wall clock jumps when the router sets it.
+uptime_s() {
+    t=$(cut -d. -f1 /proc/uptime 2>/dev/null)
+    case "$t" in '' | *[!0-9]*) echo 0 ;; *) echo "$t" ;; esac
+}
+
+# The wait after a lost tunnel, given the previous wait $1 (empty: none yet).
+next_loss_wait() {
+    case "$1" in
+        '') echo 1 ;;
+        1) echo 10 ;;
+        10) echo 30 ;;
+        *) if [ "$1" -ge 150 ]; then echo 300; else echo $(($1 * 2)); fi ;;
+    esac
+}
+
+# The wait after a crash, given the previous wait $1 (empty: none yet).
+next_crash_wait() {
+    case "$1" in
+        '') echo 10 ;;
+        *) if [ "$1" -ge 150 ]; then echo 300; else echo $(($1 * 2)); fi ;;
+    esac
+}
+
+# /tmp is RAM. Trims in place, as the daemon has the file open for append. With syslog, the file has
+# only the daemon's stderr (panics, start-up errors).
+trim() {
+    [ "$(wc -c <"$LOG" 2>/dev/null || echo 0)" -gt "$LOG_MAX" ] || return 0
+    rm -f "$LOG.tmp"
+    (umask 077 && set -C && tail -c "$((LOG_MAX / 2))" "$LOG" >"$LOG.tmp") 2>/dev/null && cat "$LOG.tmp" >"$LOG"
+    rm -f "$LOG.tmp"
+}
+
+# Stops process $1 and waits longer than the daemon may clean up (60 s).
+reap() {
+    kill "$1" 2>/dev/null || return 0
+    i=0
+    while running "$1" && [ $i -lt 65 ]; do
+        sleep 1
+        i=$((i + 1))
+    done
+}
+
+# Prints why the daemon refuses the settings, if it does.
+refusal() {
+    for name in ENABLED LAN_ACCESS MAGIC_DNS WEB_UI ADVERTISE_EXIT_NODE; do
+        eval "on $name \"\$$name\""
+    done
+    ermine check
+}
+
+# Also logs the refusal: at boot nobody reads stderr.
+valid() {
+    why=$(refusal 2>&1) && return 0
+    echo "$why" >&2
+    say "ermine: $CONF is refused: $(echo "$why" | head -n 1)"
+    return 1
+}
+
+# Without a daemon, removes the DNS lines and profiles that a saved router config restores. In the
+# background, as ndm is slow at boot.
+sweep() {
+    (
+        trap '' HUP
+        for pause in 10 30 60 0; do
+            { alive || daemon; } && exit 0
+            "$BIN" keenetic-sweep && exit 0
+            sleep $pause
+        done
+    ) </dev/null >>"$LOG" 2>&1 &
+}
+
+# Starts a supervisor, which itself reaps the old one, $1: a restart cannot be killed between the
+# stop and the start.
+launch() {
+    if ! on ENABLED "$ENABLED"; then
+        [ -n "$1" ] && reap "$1"
+        quell
+        rm -f "$PIDF"
+        echo "ermine is disabled: set ENABLED=yes in $CONF" >&2
+        sweep
+        return 0
+    fi
+    # With a full /tmp the pid below would be lost, and with it the supervisor. A restart reuses
+    # the space of the old pid file.
+    if [ -z "$1" ] && ! put "$PIDF" starting; then
+        why="cannot write $PIDF, not starting: is /tmp full?"
+        echo "ermine: $why" >&2
+        say "$why"
+        exit 1
+    fi
+    (
+        trap '' HUP
+        # A stop or another restart must also wait for the old daemon.
+        quit=
+        trap 'quit=1' TERM
+        [ -n "$1" ] && reap "$1"
+        quell
+        [ -n "$quit" ] && exit 0
+        # The sleep is a separate child, so that TERM ends both it and the loop.
+        ident self
+        me=${id%% *}
+        (
+            s=
+            trap 'kill $s 2>/dev/null; exit 0' TERM
+            while :; do
+                sleep "$TRIM_EVERY" &
+                s=$!
+                wait $s || exit 0
+                ident self
+                if [ "$parent" != "$me" ]; then
+                    # The supervisor was killed: starts a new one, unless a stop or restart came first.
+                    [ "$(cat "$PIDF" 2>/dev/null)" = "$me" ] || exit 0
+                    exec sh "$0" start "$me"
+                fi
+                trim
+            done
+        ) &
+        trimmer=$!
+        up=
+        nap=
+        forking=
+        # Only the daemon: its network helper finishes the cleanup after it exits. The wait
+        # before a start sleeps in the background, so that TERM ends it at once.
+        halt() {
+            kill $trimmer $up $nap 2>/dev/null
+            [ -n "$up" ] && wait $up
+            exit 0
+        }
+        # TERM waits until a starting child's pid is known.
+        trap 'if [ -n "$forking" ]; then quit=1; else halt; fi' TERM
+        lost=
+        crash=
+        while :; do
+            v=$("$BIN" --version 2>/dev/null) && put "$VERF" "${v#ermine }"
+            if [ "$(logmode)" = syslog ]; then mode=syslog; else mode=stderr; fi
+            # Tells the daemon that this loop restarts it after a lost tunnel.
+            forking=1
+            (
+                ident self && put "$DAEMONF" "$id"
+                export ERMINE_LOG=$mode ERMINE_SUPERVISED=1
+                ermine up
+            ) >>"$LOG" 2>&1 &
+            up=$!
+            forking=
+            [ -n "$quit" ] && halt
+            began=$(uptime_s)
+            wait $up
+            rc=$?
+            up=
+            ran=$(($(uptime_s) - began))
+            if [ $rc = 2 ]; then
+                say "a setting in $CONF is wrong, not running; details in $LOG"
+                kill $trimmer 2>/dev/null
+                rm -f "$PIDF"
+                sweep
+                exit 2
+            elif [ $rc = 75 ]; then
+                # ndm lost the tunnel; only a new start makes it again.
+                [ "$ran" -ge "${LOSS_CALM:-600}" ] 2>/dev/null && lost=
+                lost=$(next_loss_wait "$lost")
+                pause=$lost
+            else
+                [ "$ran" -ge "${CRASH_CALM:-600}" ] 2>/dev/null && crash=
+                crash=$(next_crash_wait "$crash")
+                say "ermine exited after ${ran}s; restarting in ${crash}s"
+                pause=$crash
+            fi
+            forking=1
+            sleep "$pause" &
+            nap=$!
+            forking=
+            [ -n "$quit" ] && halt
+            wait $nap
+            nap=
+        done
+    ) </dev/null >/dev/null 2>&1 &
+    put "$PIDF" $!
+}
+
+# $1: the killed supervisor to replace, unless a stop or restart comes first.
+start() {
+    alive && return 0
+    if ! valid; then
+        sweep
+        exit 2
+    fi
+    # Another start or a stop may have run during the check.
+    alive && return 0
+    [ -z "$1" ] || [ "$(cat "$PIDF" 2>/dev/null)" = "$1" ] || return 0
+    launch ""
+}
+
+restart() {
+    # A refused setting must not cost the running daemon: it may carry this very session.
+    if ! valid; then
+        { alive || daemon; } && echo "ermine: the running daemon stays as it was" >&2
+        exit 2
+    fi
+    # Only after the check: another restart may have replaced it.
+    old=
+    alive && old=$pid
+    launch "$old"
+}
+
+# After a package upgrade: restart and log whether the new version came up.
+upgraded() {
+    was=$(cat "$VERF" 2>/dev/null)
+    new=$("$BIN" --version 2>/dev/null)
+    new=${new#ermine }
+    if ! why=$(refusal 2>&1); then
+        say "postinst: $CONF is wrong for $new, ${was:-the old version} runs until it next restarts: $(echo "$why" | head -n 1)"
+        exit 2
+    fi
+    restart
+    on ENABLED "$ENABLED" || return 0
+    i=0
+    # Longer than reap() waits.
+    while [ $i -lt 70 ]; do
+        # The new daemon gave up.
+        [ -e "$PIDF" ] || break
+        alive && [ "$(cat "$VERF" 2>/dev/null)" = "$new" ] && break
+        sleep 1
+        i=$((i + 1))
+    done
+    # The version is there before the daemon runs: one that fails at once is gone by now.
+    sleep 3
+    if alive && [ "$(cat "$VERF" 2>/dev/null)" = "$new" ]; then
+        say "postinst: restarted ${was:-?} -> $new"
+    else
+        say "postinst: restart to $new failed, $(if alive; then echo running "$(cat "$VERF" 2>/dev/null)"; else echo stopped; fi)"
+    fi
+}
+
+stop() {
+    # A restart may start a new supervisor meanwhile.
+    old=
+    while alive && [ "$pid" != "$old" ]; do
+        old=$pid
+        reap "$old"
+    done
+    rm -f "$PIDF"
+    quell
+    rm -f "$DAEMONF"
+}
+
+case "$1" in
+    start | stop | kill | restart | upgraded) claim ;;
+esac
+case "$1" in
+    start) start "$2" ;;
+    stop | kill) stop ;;
+    restart) restart ;;
+    upgraded) upgraded ;;
+    login)
+        shift
+        ermine login "$@"
+        ;;
+    check | status)
+        if alive || daemon; then echo alive; else echo dead; fi
+        ;;
+    *)
+        echo "Usage: $0 {login|start|stop|restart|status|check}" >&2
+        exit 1
+        ;;
+esac

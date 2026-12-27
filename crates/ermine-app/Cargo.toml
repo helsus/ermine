@@ -1,0 +1,46 @@
+[package]
+name = "ermine-app"
+description = "The ermine daemon: CLI and startup; the binary is the ermine package"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ermine-control = { workspace = true }
+ermine-core = { workspace = true }
+ermine-crypto = { workspace = true }
+ermine-disco = { workspace = true }
+ermine-dns = { workspace = true }
+ermine-engine = { workspace = true }
+ermine-io = { workspace = true }
+ermine-keenetic = { workspace = true, optional = true }
+ermine-localapi = { workspace = true }
+ermine-net = { workspace = true }
+ipnet = { workspace = true }
+lexopt = { workspace = true }
+libc = { workspace = true }
+rustix = { workspace = true, features = ["mm", "thread"] }
+serde = { workspace = true }
+serde_json = { workspace = true }
+signal-hook = { workspace = true }
+thiserror = { workspace = true }
+# Trace is compiled out; debug stays for `ERMINE_LOG_LEVEL` on routers.
+tracing = { workspace = true, features = ["max_level_debug", "release_max_level_debug"] }
+zeroize = { workspace = true }
+
+[dev-dependencies]
+ermine-crypto = { workspace = true, features = ["test-support"] }
+
+[features]
+default = ["keenetic"]
+# KeeneticOS (ndm) integration.
+keenetic = ["dep:ermine-keenetic", "ermine-engine/keenetic", "ermine-localapi/keenetic"]
+# SIGPROF sampling profiler for hosts without perf_events.
+profiling = ["ermine-engine/profiling"]
+# Hooks for tests/network_helper.rs, never shipped.
+network-fixture = []
+
+[lints]
+workspace = true

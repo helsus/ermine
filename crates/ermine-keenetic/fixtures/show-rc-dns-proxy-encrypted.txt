@@ -1,0 +1,33 @@
+
+           config, name = dns-proxy: 
+               config, name = rebind-protect: 
+                     auto: yes
+
+               config, name = filter: 
+                   config, name = profile: 
+                         name: Custom
+
+                       config, name = description, final = yes: 
+                      description: Test
+
+                       config, name = dns53: 
+                           config, name = upstream: 
+                              address: 198.51.100.1
+
+                       config, name = tls: 
+                           config, name = upstream: 
+                              address: 2620:fe::fe
+                                 port: 853
+                                 fqdn: dns.quad9.net
+
+                       config, name = https: 
+                           config, name = upstream: 
+                                  url: https://[2620:fe::9]/dns-query
+
+                       config, name = intercept: 
+                           config, name = enable, final = yes: 
+                               enable: yes
+
+                   config, name = engine, final = yes: 
+                       engine: public
+

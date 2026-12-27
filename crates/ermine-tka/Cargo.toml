@@ -1,0 +1,29 @@
+[package]
+name = "ermine-tka"
+description = "Tailnet Lock for ermine: AUM chains, key authority, wrapped auth keys"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# Test lock fixtures (`test_lock`, `WRAPPED_FIXTURE`) for dependants' tests.
+test-support = ["ermine-crypto/test-support"]
+
+[dependencies]
+ermine-core = { workspace = true }
+ermine-crypto = { workspace = true }
+argon2 = { workspace = true }
+# Feature only: selects the small BLAKE2b under Argon2.
+blake2 = { workspace = true }
+base64 = { workspace = true }
+hex = { workspace = true }
+thiserror = { workspace = true }
+zeroize = { workspace = true }
+
+[dev-dependencies]
+ermine-crypto = { workspace = true, features = ["test-support"] }
+
+[lints]
+workspace = true

@@ -1,0 +1,1 @@
+[{"PeersChangedPatch": [{"NodeID": 2, "MachineAuthorized": false}]}, {"PeersChangedPatch": [{"NodeID": 2, "Endpoints": ["127.0.0.1:1234"]}]}, {"PeersChangedPatch": [{"NodeID": 2, "MachineAuthorized": true}]}]

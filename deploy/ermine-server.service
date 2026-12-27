@@ -1,0 +1,76 @@
+[Unit]
+Description=Ermine, a Tailscale-compatible daemon (server)
+Documentation=https://github.com/helsus/ermine/blob/main/docs/servers.md
+Wants=network-online.target
+After=network-online.target
+# Starting Ermine stops tailscaled and waits for its exit, which frees port 41641.
+Conflicts=tailscaled.service
+After=tailscaled.service
+
+[Service]
+# Ready once control answered and the tailnet addresses are on ermine0.
+Type=notify
+# Waiting for a login or approval is no start failure.
+TimeoutStartSec=infinity
+User=ermine
+Group=ermine
+StateDirectory=ermine
+StateDirectoryMode=0700
+# Units with SupplementaryGroups=ermine can read from /run/ermine/ermine.sock.
+RuntimeDirectory=ermine
+RuntimeDirectoryMode=0750
+# The cleanup ledger outlives a restart; the network helper finishes cleanup
+# after the main process exits.
+RuntimeDirectoryPreserve=yes
+KillMode=process
+# ERMINE_SERVER=https://headscale.example.com
+# ERMINE_ARGS=--advertise-exit-node --relay-server-port 40000
+# The identity is in /var/lib/ermine/state.json; --state mem: keeps it in memory.
+# To keep firewall rules for tailscale0, add --interface tailscale0.
+EnvironmentFile=/etc/ermine/server.env
+ExecStart=/usr/local/bin/ermine up --server ${ERMINE_SERVER} \
+    --instance 0 --firewall-scope own --sysctls external --no-port-mapping \
+    $ERMINE_ARGS
+Restart=on-failure
+RestartSec=5
+# From systemd 254 on, up to a minute.
+RestartSteps=5
+RestartMaxDelaySec=60
+# A wrong option.
+RestartPreventExitStatus=2
+
+# For the whole run. CAP_NET_ADMIN: the TUN, routes, rules and nf_tables, SO_MARK on
+# sockets opened later and forced socket buffers. CAP_NET_RAW: a socket leaves an uplink.
+AmbientCapabilities=CAP_NET_ADMIN CAP_NET_RAW
+CapabilityBoundingSet=CAP_NET_ADMIN CAP_NET_RAW
+NoNewPrivileges=yes
+# Lets mlockall keep keys out of swap without CAP_SYS_RESOURCE.
+LimitMEMLOCK=infinity
+UMask=0077
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+# --sysctls external: forwarding and rp_filter belong to the host.
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+DevicePolicy=closed
+DeviceAllow=/dev/net/tun rw
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+RemoveIPC=yes
+KeyringMode=private
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+
+[Install]
+WantedBy=multi-user.target

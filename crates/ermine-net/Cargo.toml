@@ -1,0 +1,25 @@
+[package]
+name = "ermine-net"
+description = "Host networking for ermine: rtnetlink, firewall backends, policy routing and the routing thread"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+ermine-core = { workspace = true }
+ermine-io = { workspace = true }
+ermine-crypto = { workspace = true }
+ipnet = { workspace = true }
+serde = { workspace = true }
+libc = { workspace = true }
+rustix = { workspace = true, features = ["fs", "net"] }
+thiserror = { workspace = true }
+tracing = { workspace = true }
+
+[dev-dependencies]
+ermine-crypto = { workspace = true, features = ["test-support"] }
+
+[lints]
+workspace = true

@@ -1,0 +1,36 @@
+[package]
+name = "ermine-crypto"
+description = "Crypto primitives and identity keys for ermine: ring, RustCrypto, in-tree MIPS32r2 and NEON assembly"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[features]
+# Test fixtures (`random()` keys, AEAD failure injection) for dependants' tests.
+test-support = []
+
+[dependencies]
+blake2 = { workspace = true }
+chacha20 = { workspace = true }
+hkdf = { workspace = true }
+poly1305 = { workspace = true }
+salsa20 = { workspace = true }
+x25519-dalek = { workspace = true }
+hex = { workspace = true }
+ring = { workspace = true }
+rustls = { workspace = true, features = ["ring"] }
+rustls-webpki = { workspace = true, features = ["ring"] }
+ermine-mlkem = { workspace = true }
+base64 = { workspace = true }
+getrandom = { workspace = true }
+zeroize = { workspace = true }
+serde = { workspace = true }
+
+[dev-dependencies]
+chacha20poly1305 = { workspace = true }
+serde_json = { workspace = true }
+
+[lints]
+workspace = true

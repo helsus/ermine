@@ -1,0 +1,8 @@
+
+           config, name = policy: 
+                 name: p0pol
+
+               config, name = permit: 
+                  enabled: yes
+                interface: ISP
+

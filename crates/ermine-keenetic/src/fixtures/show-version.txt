@@ -1,0 +1,43 @@
+[K
+          release: 5.01.C.8.0-2
+          sandbox: stable
+            title: 5.1.8
+             arch: mips
+
+              ndm: 
+                exact: 0-d43bd79
+                cdate: 8 Oct 2026
+
+              bsp: 
+                exact: 0-dc9137a8bb
+                cdate: 9 Oct 2026
+
+              ndw: 
+             features: wifi_button,wifi5ghz,usb_3_conf,usb_3_first,
+                       led_control,vht2ghz,mimo5ghz,atf2ghz,atf5ghz,dual_image,
+                       wifi_ft,wpa3,hwnat,sfp
+           components: acl,base,corewireless,dhcpd,dns-filter,eoip,
+                       exfat,ext,fat,gre,hfsplus,igmp,ip6,iperf3,ipip,ipsec,
+                       lang-en,mdns,miniupnpd,nathelper-esp,nathelper-ftp,
+                       nathelper-h323,nathelper-pptp,nathelper-rtsp,nathelper-
+                       sip,ntfs,opkg,opkg-kmod-audio,opkg-kmod-dvb-tuner,opkg-
+                       kmod-fs,opkg-kmod-netfilter,opkg-kmod-netfilter-addons,
+                       opkg-kmod-tc,opkg-kmod-usbip,opkg-kmod-video,ppe,ssh,
+                       storage,tsmb,usb,wireguard,wireguard-server
+
+             ndw4: 
+              version: 5.1.C.8.0
+
+     manufacturer: Keenetic Ltd.
+           vendor: Keenetic
+           series: KN
+            model: Example (KN-0000)
+       hw_version: 00000000
+          hw_type: router
+            hw_id: KN-0000
+           device: Example
+          consent: EA
+           region: EA
+      description: Keenetic Example (KN-0000)
+
+[K

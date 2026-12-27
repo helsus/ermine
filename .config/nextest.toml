@@ -1,0 +1,4 @@
+# For other processors and sanitizers. The Justfile also leaves out whole crates.
+[profile.arch]
+# Simulations that do not depend on the processor.
+default-filter = 'not (test(/^pq_sim::/) | test(dead_networks_do_not_keep_a_good_exit_closed))'

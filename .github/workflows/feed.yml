@@ -1,0 +1,45 @@
+# The opkg feeds on GitHub Pages, from the published releases. `just publish` starts it.
+name: Feed
+on:
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: feed
+  cancel-in-progress: false
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: taiki-e/install-action@v2.91.6
+        with:
+          tool: just@1.60.0
+          fallback: none
+      - run: just ci-feed target/feed
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/upload-pages-artifact@v5.0.1
+        with:
+          path: target/feed
+  # Only GitHub's action runs here.
+  deploy:
+    name: Deploy
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    permissions:
+      pages: write # deploy
+      id-token: write # deploy
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v5.0.1
