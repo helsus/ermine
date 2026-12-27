@@ -175,6 +175,8 @@ struct Peer {
     // Set if it knows this node by another address.
     alias: Option<Box<Alias>>,
     last_direct_rx: Option<Instant>,
+    // Where data last came from: the peer may use another path than we do.
+    received_from: Option<SocketAddr>,
     // Plaintext bytes of our TSMP disco key advertisements: control, not traffic.
     control_tx: usize,
     // While on DERP: a direct address that only went quiet. Packets go there too.
@@ -201,6 +203,7 @@ impl Peer {
             jailed: false,
             alias: None,
             last_direct_rx: None,
+            received_from: None,
             control_tx: 0,
             lapsed: None,
             keepalive: 0,
@@ -261,6 +264,7 @@ impl Peer {
     }
     #[cold]
     fn renew_path(&mut self, from: Option<&SocketAddr>, epoch: u64, at: Instant) {
+        self.received_from = from.copied().or(self.received_from);
         if epoch != self.path_epoch || epoch == u64::MAX {
             return;
         }
@@ -4746,6 +4750,7 @@ mod tests {
         assert_eq!((peer.roaming, peer.pinned), (Some(direct), true));
         peer.received_fresh(relay.as_ref(), peer.path_epoch, Instant::now());
         assert_eq!(peer.roaming, Some(direct));
+        assert_eq!(peer.received_from, relay);
         peer.received_fresh(Some(&direct), peer.path_epoch, Instant::now());
         assert_eq!(peer.roaming, Some(direct));
         assert!(peer.last_direct_rx.is_some());

@@ -254,28 +254,24 @@ impl Local {
         if let Some(peer) = self.exit.and_then(|key| e.peers.get_mut(&key)) {
             self.exit_contact = Some(peer.tunnel.time_since_contact(now));
         }
+        let at = |addr| match ermine_derp::region_of(addr) {
+            Some(0) => Path::Derp(home),
+            Some(region) => Path::Derp(region),
+            None if ermine_disco::relay::geneve::is_relay(addr) => Path::Relay(addr),
+            None => Path::Direct(ermine_core::underlay::normalize(addr)),
+        };
         for (key, peer) in e.peers.iter_mut() {
             let path = match e.discovery.path(key) {
-                Path::None => match peer.roaming {
-                    Some(addr) => {
-                        ermine_derp::region_of(addr).map_or(Path::Direct(addr), Path::Derp)
-                    }
-                    None => Path::None,
-                },
-                path => path,
-            };
-            let path = match path {
+                Path::None => peer.roaming.map_or(Path::None, at),
+                Path::Direct(addr) => at(addr),
                 Path::Derp(0) => Path::Derp(home),
-                Path::Direct(addr) if ermine_disco::relay::geneve::is_relay(addr) => {
-                    Path::Relay(addr)
-                }
-                Path::Direct(addr) => Path::Direct(ermine_core::underlay::normalize(addr)),
                 path => path,
             };
+            let from = peer.received_from.map_or(path, at);
             let (since, tx, rx) = peer.tunnel.stats(now);
             let pq = peer.pq_status();
             self.samples
-                .push((*key, peer.index.0, path, since, tx, rx, pq));
+                .push((*key, peer.index.0, [path, from], since, tx, rx, pq));
         }
     }
 
@@ -563,7 +559,14 @@ mod tests {
 
         status.lock().apply_control(&a.snapshot);
         a.engine.exit6 = super::super::exit6::tests::closed();
+        // The peer answers over a relay while we send directly.
+        let relay = ermine_io::geneve::relay_addr("203.0.113.9:40000".parse()?, 7, false);
+        for (_, peer) in a.engine.peers.iter_mut() {
+            peer.received_from = Some(relay);
+        }
         local.sample(Some(&mut a.engine), 900);
+        let paths = [Path::Direct(b_addr), Path::Relay(relay)];
+        assert_eq!(local.samples[0].2, paths);
         local.publish(900);
         let snap = status.lock();
         assert_eq!(snap.derp_home, 900);

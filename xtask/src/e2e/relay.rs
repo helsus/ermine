@@ -94,7 +94,14 @@ pub(super) fn ts_server(lab: &mut Lab) -> Result {
         "era does not report a peer relay path"
     );
     let both = || on_relay(lab, a, "era", "tsb") && ts_on_relay(lab, b, "tsb", "era");
-    hold(both, || _ = a.pings(&ip_b, "-c 5 -i 0.2 -W 1"), 5.0)
+    hold(both, || _ = a.pings(&ip_b, "-c 5 -i 0.2 -W 1"), 5.0)?;
+    let metrics = lab.ask(a, "era", "metrics");
+    for way in ["inbound", "outbound"] {
+        let bytes = format!("tailscaled_{way}_bytes_total{{path=\"peer_relay_ipv4\"}} ");
+        let counted = (metrics.lines()).any(|l| l.strip_prefix(&bytes).is_some_and(|n| n != "0"));
+        ensure!(counted, "no {way} bytes on the relay:\n{metrics}");
+    }
+    Ok(())
 }
 
 /// Two tailscaled through ermine.

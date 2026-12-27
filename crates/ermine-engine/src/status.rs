@@ -150,19 +150,21 @@ pub struct Traffic {
 }
 
 fn path_index(path: Path) -> Option<usize> {
+    // The address of a relay is always in IPv6 form.
+    let v6 = |a: SocketAddr| usize::from(a.ip().to_canonical().is_ipv6());
     match path {
-        Path::Direct(a) => Some(usize::from(a.is_ipv6())),
+        Path::Direct(a) => Some(v6(a)),
         Path::Derp(_) => Some(2),
-        Path::Relay(a) => Some(3 + usize::from(a.is_ipv6())),
+        Path::Relay(a) => Some(3 + v6(a)),
         Path::None => None,
     }
 }
 
-/// One peer at a report tick: key, tunnel identity, path, handshake age, tx/rx counters, pq state.
+/// One peer at a report tick: key, tunnel identity, tx and rx paths, handshake age, tx/rx counters, pq state.
 pub type Sample = (
     NodePublicKey,
     NonZeroU32,
-    Path,
+    [Path; 2],
     Option<Duration>,
     usize,
     usize,
@@ -373,7 +375,7 @@ impl StatusSnapshot {
     }
 
     fn record(&mut self, at: usize, sample: &Sample, now: SystemTime) {
-        let &(key, tunnel, path, since_handshake, tx, rx, pq) = sample;
+        let &(key, tunnel, [path, from], since_handshake, tx, rx, pq) = sample;
         let Some(peer) = self.peers.get_mut(at) else {
             return;
         };
@@ -393,10 +395,13 @@ impl StatusSnapshot {
         peer.tx_bytes = peer.tx_bytes.saturating_add(sent);
         peer.rx_bytes = peer.rx_bytes.saturating_add(received);
         peer.counted = (Some(tunnel), tx, rx);
-        if let Some(i) = path_index(path) {
-            let t = &mut self.traffic;
-            t.tx_bytes[i] = t.tx_bytes[i].saturating_add(sent);
-            t.rx_bytes[i] = t.rx_bytes[i].saturating_add(received);
+        for (bytes, path, more) in [
+            (&mut self.traffic.tx_bytes, path, sent),
+            (&mut self.traffic.rx_bytes, from, received),
+        ] {
+            if let Some(i) = path_index(path) {
+                bytes[i] = bytes[i].saturating_add(more);
+            }
         }
         if self.exit_node == Some(key) && sent != 0 {
             self.exit_watch.sent(key, now);
@@ -451,7 +456,10 @@ mod tests {
             (tx, rx): (usize, usize),
             pq: crate::pq::Pq,
         ) {
-            self.sample_all(&[(*key, tunnel, path, since, tx, rx, pq)], &mut Vec::new());
+            self.sample_all(
+                &[(*key, tunnel, [path; 2], since, tx, rx, pq)],
+                &mut Vec::new(),
+            );
         }
     }
 
@@ -511,7 +519,7 @@ mod tests {
                 (
                     node(key(k)),
                     tunnel,
-                    Path::Derp(900),
+                    [Path::Derp(900); 2],
                     None,
                     0,
                     rx,
@@ -668,6 +676,34 @@ mod tests {
         let at = s.peers[0].last_handshake.ok_or("handshake")?;
         let age = SystemTime::now().duration_since(at)?;
         assert!(age >= Duration::from_secs(5) && age < Duration::from_secs(60));
+        Ok(())
+    }
+
+    #[test]
+    fn bytes_count_on_the_path_that_carried_them() -> Result<(), Box<dyn std::error::Error>> {
+        use ermine_disco::relay::geneve::relay_addr;
+        let key = ermine_crypto::keys::NodePrivateKey::random().public_key();
+        let mut s = StatusSnapshot::default();
+        s.peers.push(PeerStatus::new(key));
+        let relay4 = Path::Relay(relay_addr("192.0.2.7:41642".parse()?, 7, false));
+        let relay6 = Path::Relay(relay_addr("[2001:db8::7]:41642".parse()?, 7, false));
+        let direct = Path::Direct("192.0.2.1:41641".parse()?);
+        let mut at = |paths, tx, rx| {
+            let sample = (
+                key,
+                NonZeroU32::MIN,
+                paths,
+                None,
+                tx,
+                rx,
+                crate::pq::Pq::default(),
+            );
+            s.sample_all(&[sample], &mut Vec::new());
+        };
+        at([relay4, direct], 5, 7);
+        at([relay6, relay4], 16, 20);
+        assert_eq!(s.traffic.tx_bytes, [0, 0, 0, 5, 11]);
+        assert_eq!(s.traffic.rx_bytes, [7, 0, 0, 13, 0]);
         Ok(())
     }
 
