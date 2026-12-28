@@ -15,7 +15,7 @@ use super::filter::Directives;
 use super::limit::Limiter;
 use super::line::Fields;
 use super::ring::Ring;
-use super::sink::{Sink, Target};
+use super::sink::{Sink, Target, is_journal};
 use crate::date::local_stamp;
 use crate::small::lock;
 
@@ -87,6 +87,10 @@ impl Shared {
         lock(&self.out)
             .sink
             .open(target, path, &mut std::io::stderr());
+    }
+
+    pub(super) fn detect_journal(&self, stream: &str) {
+        lock(&self.out).sink.journal = is_journal(stream, std::io::stderr());
     }
 
     pub(super) fn keep_recent(&self, bytes: usize) {

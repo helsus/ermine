@@ -22,13 +22,14 @@ pub enum Level {
 }
 
 impl Level {
-    fn prefix(self) -> &'static str {
-        match self {
-            Self::Error => "error: ",
-            Self::Warn => "warning: ",
-            Self::Info => "",
-            Self::Debug => "debug: ",
-        }
+    fn prefix(self, journal: bool) -> &'static str {
+        let marked = match self {
+            Self::Error => "<3>error: ",
+            Self::Warn => "<4>warning: ",
+            Self::Info => "<6>",
+            Self::Debug => "<7>debug: ",
+        };
+        if journal { marked } else { &marked[3..] }
     }
 
     pub(crate) fn name(self) -> &'static str {
@@ -59,6 +60,9 @@ static REQUESTED: AtomicU8 = AtomicU8::new(0);
 /// Idempotent; call first thing in `main`.
 pub fn install() {
     INSTALL.call_once(|| {
+        if let Ok(stream) = std::env::var("JOURNAL_STREAM") {
+            SHARED.detect_journal(&stream);
+        }
         let level = std::env::var("ERMINE_LOG_LEVEL").ok();
         let parsed = level.as_deref().map(Directives::parse);
         if let Some(Ok(directives)) = &parsed {

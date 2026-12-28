@@ -1,6 +1,7 @@
 //! Where lines go: RFC 3164 datagrams (with local time) to `/dev/log`, never blocking, or
 //! stderr with a level prefix except at info.
 use std::io::Write;
+use std::os::fd::AsFd;
 use std::os::unix::net::UnixDatagram;
 use std::path::PathBuf;
 
@@ -57,9 +58,18 @@ pub fn syslog_line(level: Level, stamp: &str, pid: u32, msg: &str) -> Vec<u8> {
     out
 }
 
+pub(super) fn is_journal(stream: &str, fd: impl AsFd) -> bool {
+    let Some((dev, ino)) = stream.split_once(':') else {
+        return false;
+    };
+    rustix::fs::fstat(fd)
+        .is_ok_and(|stat| dev.parse() == Ok(stat.st_dev) && ino.parse() == Ok(stat.st_ino))
+}
+
 #[derive(Debug)]
 pub(super) struct Sink {
     pub(super) target: Target,
+    pub(super) journal: bool,
     path: PathBuf,
     socket: Option<UnixDatagram>,
     budget: Budget,
@@ -79,6 +89,7 @@ impl Sink {
     pub(super) const fn new() -> Self {
         Self {
             target: Target::Stderr,
+            journal: false,
             path: PathBuf::new(),
             socket: None,
             budget: Budget::new(),
@@ -106,12 +117,9 @@ impl Sink {
             match self.connect() {
                 Ok(socket) => self.socket = Some(socket),
                 Err(e) => {
-                    let _ = writeln!(
-                        err,
-                        "{}cannot open {}: {e}; logging to stderr",
-                        Level::Warn.prefix(),
-                        self.path.display()
-                    );
+                    let path = self.path.display();
+                    let text = format!("cannot open {path}: {e}; logging to stderr");
+                    self.stderr(Level::Warn, &text, err);
                 }
             }
         }
@@ -177,14 +185,18 @@ impl Sink {
             Sent::Failed(e) => {
                 self.socket = None;
                 self.back_off(now);
-                let _ = writeln!(
-                    err,
-                    "{}syslog send failed: {e}; logging to stderr",
-                    Level::Warn.prefix()
-                );
+                let text = format!("syslog send failed: {e}; logging to stderr");
+                self.stderr(Level::Warn, &text, err);
                 false
             }
         }
+    }
+
+    fn stderr(&self, level: Level, line: &str, err: &mut dyn Write) {
+        let mut text = printable(line);
+        text.insert_str(0, level.prefix(self.journal));
+        text.push('\n');
+        let _ = err.write_all(text.as_bytes());
     }
 
     pub(super) fn write(&mut self, now: u64, level: Level, text: &str, err: &mut dyn Write) {
@@ -200,7 +212,7 @@ impl Sink {
                     continue;
                 }
             }
-            let _ = writeln!(err, "{}{}", level.prefix(), printable(line));
+            self.stderr(level, line, err);
         }
     }
 
@@ -389,6 +401,35 @@ mod tests {
             sink.write(now, Level::Info, "x", &mut err);
             assert_eq!(sink.attempts - before, u32::from(now == 1 || now == 3));
         }
+    }
+
+    #[test]
+    fn journal_lines_carry_a_priority() {
+        let mut sink = Sink::new();
+        sink.journal = true;
+        let mut err = Vec::new();
+        sink.write(0, Level::Error, "e", &mut err);
+        sink.write(0, Level::Warn, "a\nb", &mut err);
+        sink.write(0, Level::Info, "<0>i", &mut err);
+        sink.write(0, Level::Debug, "d", &mut err);
+        sink.open(Target::Syslog, "/nonexistent/dev/log".into(), &mut err);
+        let text = String::from_utf8(err).unwrap();
+        assert!(
+            text.starts_with(
+                "<3>error: e\n<4>warning: a\n<4>warning: b\n<6><0>i\n<7>debug: d\n<4>warning: cannot open "
+            ),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn only_the_named_stream_is_the_journal() {
+        let (ours, other) = UnixDatagram::pair().unwrap();
+        let stat = rustix::fs::fstat(&ours).unwrap();
+        let stream = format!("{}:{}", stat.st_dev, stat.st_ino);
+        assert!(is_journal(&stream, &ours));
+        assert!(!is_journal(&stream, &other));
+        assert!(!is_journal("", &ours));
     }
 
     #[test]
