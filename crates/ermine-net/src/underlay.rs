@@ -248,7 +248,7 @@ fn way_out(inputs: &Inputs, excluded: &[u32]) -> (Around, Vec<u32>) {
     let vpns: Vec<u32> = inputs
         .links
         .iter()
-        .filter(|l| crate::netlink::is_vpn_link(l.1, l.2))
+        .filter(|l| netlink::is_vpn_link(l.1, l.2) && !netlink::is_clat(l.0, &inputs.addresses))
         .filter(|l| !excluded.contains(&l.0) && !inputs.tunnels.contains(&l.0))
         .map(|l| l.0)
         .collect();
@@ -983,6 +983,16 @@ mod tests {
         h.listed = vec![("t2s2".into(), Some((5, "t2s2".into())))];
         let s = select(&h, None);
         assert_eq!(s.selected.map(|s| s.ifindex), Some(5));
+    }
+
+    #[test]
+    fn a_clat_is_not_steered_around() {
+        let mut h = host();
+        h.listed.clear();
+        h.links.push((5, UP | 0x10, 0xfffe));
+        h.addresses.push((5, net("192.0.0.1/32")));
+        h.routes = vec![default(254, 2, true), default(254, 5, false)];
+        assert_eq!(select(&h, None), Selection::default());
     }
 
     #[test]

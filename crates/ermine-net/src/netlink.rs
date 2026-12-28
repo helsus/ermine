@@ -1130,6 +1130,14 @@ pub fn is_vpn_link(flags: u32, kind: u32) -> bool {
     flags & IFF_POINTOPOINT != 0 && kind == ARPHRD_NONE
 }
 
+/// Whether link INDEX is the IPv4 side of 464XLAT (RFC 7335), which looks like a VPN.
+pub fn is_clat(index: u32, addresses: &[(u32, IpNet)]) -> bool {
+    addresses.iter().any(|(on, net)| {
+        *on == index
+            && matches!(net.addr(), IpAddr::V4(ip) if matches!(ip.octets(), [192, 0, 0, 0..=7]))
+    })
+}
+
 // A cellular modem in raw IP mode looks like a tunnel, but has a parent device.
 fn has_device(net: &Path, name: &[u8]) -> bool {
     let name = name.strip_suffix(&[0]).unwrap_or(name);

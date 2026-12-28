@@ -46,6 +46,7 @@ fn tunnels(
         .links
         .iter()
         .filter(|&&(index, flags, kind)| index != tun && super::is_vpn_link(flags, kind))
+        .filter(|l| !netlink::is_clat(l.0, &raw.addresses))
         .map(|&(index, _, _)| index)
         .collect();
     // A VPN that is the underlay is not a tunnel in a tunnel: the selection's choice, or one kept
@@ -380,6 +381,9 @@ mod tests {
         assert!(only.is_own("192.168.1.2:7".parse()?));
         let both = Snapshot::build(topology(vec![default(5), default(2)]), &request).nested;
         assert!(both.contains(peer));
+        let mut clat = topology(vec![default(5), default(2)]);
+        clat.addresses.push((5, "192.0.0.1/32".parse()?));
+        assert!(!Snapshot::build(clat, &request).nested.contains(peer));
         Ok(())
     }
 

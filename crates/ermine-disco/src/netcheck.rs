@@ -1621,14 +1621,18 @@ fn nested_prefixes(
 // IFF_UP and IFF_RUNNING.
 const LIVE_LINK: u32 = 0x1 | 0x40;
 
-// Documentation and benchmarking ranges: never a real host, though routers use them inside.
+// Documentation, benchmarking and CLAT ranges: never a real host, though routers use them inside.
 fn reserved(ip: IpAddr) -> bool {
     match ip {
         IpAddr::V4(v4) => {
             let o = v4.octets();
             matches!(
                 o,
-                [192, 0, 2, _] | [198, 51, 100, _] | [203, 0, 113, _] | [198, 18 | 19, _, _]
+                [192, 0, 0, 0..=7]
+                    | [192, 0, 2, _]
+                    | [198, 51, 100, _]
+                    | [203, 0, 113, _]
+                    | [198, 18 | 19, _, _]
             )
         }
         IpAddr::V6(v6) => {
@@ -3552,6 +3556,7 @@ mod tests {
             (2, "192.0.2.1/24".parse()?),
             (2, "203.0.113.9/24".parse()?),
             (2, "198.19.0.1/16".parse()?),
+            (2, "192.0.0.1/32".parse()?),
             (3, "100.64.0.1/32".parse()?),
             (4, "192.168.9.1/24".parse()?),
         ];
