@@ -840,7 +840,7 @@ impl<'a> Io<'a> {
         e.publish_exit_paths();
         e.flows.expire(Instant::now());
         if !e.staged.is_empty() {
-            self.stats.crypto_drop += e.staged.expire(Instant::now()) as u64;
+            self.stats.no_session_drop += e.staged.expire(Instant::now()) as u64;
             for key in e.staged.keys() {
                 self.flush_staged(e, &key, clock);
             }
@@ -2149,7 +2149,7 @@ impl<'a> Io<'a> {
                 let displaced =
                     e.staged
                         .push(key, work.device, &batch.arena.slot(i)[16..16 + len], now);
-                self.stats.crypto_drop += displaced as u64;
+                self.stats.no_session_drop += displaced as u64;
                 // As magicsock: with no path yet, pings start with the handshake.
                 e.discovery.wake(&key, now);
                 held_packets += 1;
@@ -8768,6 +8768,39 @@ mod tests {
         let mut state = plane.state.lock().map_err(|_| "lock")?;
         let e = state.retained_mut().ok_or("engine")?;
         assert!(e.discovery.sent_within(idle, Instant::now()));
+        assert!(e.staged.take(&key).is_some());
+        Ok(())
+    }
+
+    #[test]
+    fn packets_for_a_silent_peer_are_not_crypto_errors() -> TestResult {
+        use ermine_crypto::x25519::{PublicKey, StaticSecret};
+        let (ka, kb) = (StaticSecret::from([1; 32]), StaticSecret::from([2; 32]));
+        let (ours, theirs) = (PublicKey::from(&ka), PublicKey::from(&kb));
+        let fresh = ermine_wg::Tunn::new(&ka, &ours, &theirs, None, None, 1);
+        let wire = UdpSocket::bind("127.0.0.1:0")?;
+        let (mut engine, key) = exit_engine(fresh, wire.local_addr()?)?;
+        let old = Instant::now()
+            .checked_sub(Duration::from_secs(10))
+            .ok_or("uptime")?;
+        for _ in 0..16 {
+            engine.staged.push(key, 1, &COLD, old);
+        }
+        let plane = running(engine);
+        let socket = UdpSocket::bind("127.0.0.1:0")?;
+        let (mut io, _main_peer, exit_peer) = exit_io(&socket, true, Some(inside_map()))?;
+        exit_peer.send(&[&[0; VNET_LEN][..], &udp(INSIDE, FAR, (40000, 53))].concat())?;
+        while io.outbound(&plane)? {}
+        let count = |stats: &Stats, name| {
+            let drops = Stats::default().drop_counters(stats);
+            drops.iter().find(|d| d.0 == name).map(|d| d.1)
+        };
+        assert_eq!(count(&io.stats, "no-session"), Some(1), "displaced");
+        let mut state = plane.state.lock().map_err(|_| "lock")?;
+        let e = state.retained_mut().ok_or("engine")?;
+        io.upkeep(e, Clock::now(), false);
+        assert_eq!(count(&io.stats, "no-session"), Some(16), "expired");
+        assert_eq!(count(&io.stats, "crypto"), Some(0));
         assert!(e.staged.take(&key).is_some());
         Ok(())
     }

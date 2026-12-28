@@ -238,6 +238,8 @@ pub struct Stats {
     pub multicast: u64,
     pub malformed: u64,
     pub crypto_drop: u64,
+    // Outgoing, waiting for a handshake.
+    pub no_session_drop: u64,
     // A second copy of the handshake initiation a peer's tunnel accepted last.
     pub duplicate_drop: u64,
     pub classical_refused: u64,
@@ -391,6 +393,7 @@ impl Stats {
             ("replay", t.replay_drop),
             ("auth", t.auth_drop),
             ("crypto", t.crypto_drop),
+            ("no-session", t.no_session_drop),
             ("duplicate", t.duplicate_drop),
             ("handshake-classical-refused", t.classical_refused),
             ("handshake-queue", t.handshake_queue_drop),
@@ -449,6 +452,7 @@ impl Stats {
         total.multicast += tx.multicast;
         total.malformed += tx.malformed;
         total.crypto_drop += tx.crypto_drop;
+        total.no_session_drop += tx.no_session_drop;
         total.duplicate_drop += tx.duplicate_drop;
         total.classical_refused += tx.classical_refused;
         total.crypto_ns += tx.crypto_ns;
@@ -551,7 +555,7 @@ pub struct Reporter {
     buffer: Vec<u8>,
     last: Vec<u8>,
 }
-pub const DROP_REASONS: usize = 31;
+pub const DROP_REASONS: usize = 32;
 
 impl Reporter {
     pub fn new(path: Option<&std::path::Path>) -> Self {

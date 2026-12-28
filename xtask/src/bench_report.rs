@@ -277,7 +277,7 @@ pub(crate) fn report(text: &str) -> Result<String> {
     Ok(out)
 }
 
-const DROPS: [&str; 13] = [
+const DROPS: [&str; 14] = [
     "udp_kernel_drop",
     "udp_unsent",
     "udp_retry",
@@ -285,6 +285,7 @@ const DROPS: [&str; 13] = [
     "tun_retry",
     "replay_drop",
     "crypto_drop",
+    "no_session_drop",
     "auth_drop",
     "policy_drop",
     "deadline_drop",
