@@ -5,12 +5,13 @@ use crate::testing::{
 };
 use ermine_core::poll::{PollFd, PollFlags, Timespec, poll, timespec};
 use ermine_core::small::invalid;
+use ermine_core::underlay::{Family, source_for};
 use ipnet::IpNet;
 use rustix::net::{self, AddressFamily, RecvFlags, SocketFlags, SocketType, netdevice};
 use std::ffi::OsStr;
 use std::fmt;
 use std::io;
-use std::net::{IpAddr, Ipv4Addr, Ipv6Addr};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::os::fd::{AsFd, AsRawFd as _, OwnedFd};
 use std::os::unix::ffi::OsStrExt as _;
 use std::path::Path;
@@ -65,6 +66,7 @@ const IFA_FLAGS: u16 = 8;
 const IFA_F_NODAD: u32 = 0x02;
 const IFLA_TXQLEN: u16 = 13;
 const RTA_DST: u16 = 1;
+const RTA_SRC: u16 = 2;
 const RTA_OIF: u16 = 4;
 const RTNH_F_ONLINK: u32 = 4;
 const RTA_GATEWAY: u16 = 5;
@@ -1465,8 +1467,15 @@ fn topology_on(
     }
     for (seq, &addr) in (5..).zip(candidates) {
         check_cancel(cancel)?;
-        out.lookups
-            .push((addr, route_oif(socket, addr, oif, seq, cancel)?));
+        let mut found = route_oif(socket, (addr, None), oif, seq, cancel)?;
+        // As a send does: routes may depend on the source.
+        if found == NO_ROUTE
+            && addr.is_ipv6()
+            && let Some(from) = source_for(Family::Dual, SocketAddr::new(addr, 9))
+        {
+            found = route_oif(socket, (addr, Some(from)), oif, seq, cancel)?;
+        }
+        out.lookups.push((addr, found));
     }
     check_cancel(cancel)?;
     out.gateway = route_gateway(socket, oif, cancel)?;
@@ -1482,7 +1491,7 @@ fn route_gateway(
 ) -> io::Result<Option<(Ipv4Addr, Ipv4Addr, u32)>> {
     match lookup(
         socket,
-        IpAddr::V4(Ipv4Addr::new(8, 8, 8, 8)),
+        (IpAddr::V4(Ipv4Addr::new(8, 8, 8, 8)), None),
         oif,
         1 << 30,
         cancel,
@@ -1513,12 +1522,12 @@ fn parse_gateway(body: &[u8]) -> Option<(Ipv4Addr, Ipv4Addr, u32)> {
 // answer does not say.
 fn route_oif(
     socket: &OwnedFd,
-    addr: IpAddr,
+    (addr, from): (IpAddr, Option<IpAddr>),
     oif: u32,
     seq: u32,
     cancel: &AtomicBool,
 ) -> io::Result<u32> {
-    match lookup(socket, addr, oif, seq, cancel, reply_oif) {
+    match lookup(socket, (addr, from), oif, seq, cancel, reply_oif) {
         Ok(o) => Ok(o.unwrap_or(0)),
         Err(e)
             if matches!(
@@ -1563,7 +1572,7 @@ fn absent(e: &io::Error) -> bool {
 
 fn lookup<T>(
     socket: &OwnedFd,
-    addr: IpAddr,
+    (addr, from): (IpAddr, Option<IpAddr>),
     oif: u32,
     seq: u32,
     cancel: &AtomicBool,
@@ -1573,6 +1582,10 @@ fn lookup<T>(
     header[0] = if addr.is_ipv4() { AF_INET } else { AF_INET6 };
     header[1] = if addr.is_ipv4() { 32 } else { 128 };
     addr_attr(&mut header, RTA_DST, addr);
+    if let Some(from) = from {
+        header[2] = header[1];
+        addr_attr(&mut header, RTA_SRC, from);
+    }
     attr(
         &mut header,
         RTA_MARK,
@@ -2875,7 +2888,8 @@ mod tests {
             }
             Ok(())
         });
-        let peer: IpAddr = "2001:db8::1".parse()?;
+        // Unreachable on any host.
+        let peer: IpAddr = "fe80::1".parse()?;
         let result = topology_on(&read.into(), &AtomicBool::new(false), &[peer], 0);
         kernel.join().map_err(|_| "fake kernel panicked")??;
         assert_eq!(result?.lookups, [(peer, NO_ROUTE)]);
@@ -3749,6 +3763,14 @@ mod tests {
         let barred: IpAddr = "2001:db8:2::1".parse()?;
         let snapshot = topology(&AtomicBool::new(false), &[barred])?;
         assert_eq!(snapshot.lookups, [(barred, NO_ROUTE)]);
+        for cmd in [
+            "rule add from fd7a:115c:a1e0::1 table 1002",
+            "route add default dev lo table 1002",
+        ] {
+            ip(&[&["-6"], &*cmd.split(' ').collect::<Vec<_>>()].concat())?;
+        }
+        let snapshot = topology(&AtomicBool::new(false), &[none6])?;
+        assert_eq!(snapshot.lookups, [(none6, lo)], "by its source");
         check_bound_gateway()
     }
 
