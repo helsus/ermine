@@ -109,6 +109,16 @@ pub fn source_for(family: Family, addr: SocketAddr) -> Option<IpAddr> {
     Some(socket.local_addr().ok()?.ip().to_canonical())
 }
 
+/// Whether the kernel has a route to ADDR.
+pub fn routable(addr: SocketAddr) -> bool {
+    let family = if addr.is_ipv4() {
+        Family::V4
+    } else {
+        Family::Dual
+    };
+    crate::settings::underlay_allows(addr.is_ipv6()) && source_for(family, addr).is_some()
+}
+
 pub fn tcp_connect(addr: SocketAddr) -> io::Result<TcpStream> {
     connecting(addr, false)
 }

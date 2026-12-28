@@ -418,3 +418,145 @@ pub(super) fn soak(lab: &mut Lab) -> Result {
     println!("{counts:?}, RSS {} -> {rss} KiB", first.1);
     Ok(())
 }
+
+fn unreachable(lab: &Lab, ns: Ns, name: &str) -> Option<i64> {
+    let metrics = lab.ask(ns, name, "metrics");
+    find(r#"reason="udp-unreachable"\} (\d+)"#, &metrics)?
+        .parse()
+        .ok()
+}
+
+/// U has one address family. Its uplink comes back, then gets the other one.
+pub(super) fn one_family(lab: &mut Lab, v6: bool) -> Result {
+    let (control, other) = if v6 {
+        ("fd00:99::1", "ip daddr 10.99.0.1")
+    } else {
+        ("10.99.0.1", "ip6 daddr fd00:99::1")
+    };
+    let derp_map = format!(
+        "regions:
+  999:
+    regionid: 999
+    regioncode: lab
+    regionname: Lab
+    nodes:
+      - name: 999a
+        regionid: 999
+        hostname: \"{control}\"
+        ipv4: 10.99.0.1
+        ipv6: \"fd00:99::1\"
+        derpport: 443
+        stunport: 3478
+"
+    );
+    lab.host.sh(
+        "ip addr add 10.99.0.1/32 dev lo; ip -6 addr add fd00:99::1/128 dev lo nodad
+         sysctl -qw net.ipv4.ip_forward=1 net.ipv6.conf.all.forwarding=1",
+    )?;
+    let options = Options {
+        derp_map: Some(&derp_map),
+        derp_server: true,
+        ..Options::default()
+    };
+    let hs = lab.headscale_at(control, &options)?;
+    let u = lab.netns()?;
+    let uplink = |n: u8, metric: u8, v6: bool| {
+        let (near, far) = (format!("fd00:{n}::2/64"), format!("fd00:{n}::1"));
+        if v6 {
+            lab.host
+                .sh(&format!("ip -6 addr replace {far}/64 dev up{n} nodad"))?;
+            u.sh(&format!(
+                "ip -6 addr add {near} dev wan{n} nodad
+                 ip -6 route add default via {far} dev wan{n} metric {metric}"
+            ))
+        } else {
+            u.sh(&format!(
+                "ip addr add 10.99.{n}.2/24 dev wan{n}
+                 ip route add default via 10.99.{n}.1 dev wan{n} metric {metric}"
+            ))
+        }
+    };
+    let link = |n: u8, metric: u8| -> Result {
+        let (up, wan) = (format!("up{n}"), format!("wan{n}"));
+        lab.link(
+            &up,
+            &format!("10.99.{n}.1"),
+            u,
+            &wan,
+            &format!("10.99.{n}.2"),
+        )?;
+        u.sh(&format!("ip addr flush dev wan{n} scope global"))?;
+        uplink(n, metric, v6)?;
+        Ok(())
+    };
+    link(1, 10)?;
+    link(2, 20)?;
+    u.sh(&format!(
+        "nft add table inet stun
+         nft add chain inet stun out '{{ type filter hook output priority 0; }}'
+         nft add rule inet stun out {other} udp dport 3478 counter"
+    ))?;
+    let b = internet_host(lab, 3)?;
+    lab.host.sh("ip -6 addr add fd00:3::1/64 dev up3 nodad")?;
+    b.sh("ip -6 addr add fd00:3::2/64 dev wan3 nodad; ip -6 route add default via fd00:3::1")?;
+    #[rustfmt::skip]
+    lab.ermine(b, "of-b", &["--endpoint", "[fd00:3::2]:41641", "--endpoint", "10.99.3.2:41641"])?;
+    lab.ermine(u, "of-u", &["--underlay-exclude", "wan1"])?;
+    let (ip_b, ip_u) = (hs.ip("of-b")?, hs.ip("of-u")?);
+    let shows = |pattern: &str| lab.status_has(u, "of-u", &format!("(?m)^{pattern}"));
+    let (direct, mapped) = if v6 {
+        (r"direct \[fd00:3::2\]:", r"  v6 +yes \[fd00:2::2\]:")
+    } else {
+        (r"direct 10\.99\.3\.2:", r"  v4 +yes 10\.99\.2\.2:")
+    };
+    let works = |what: &str| -> Result {
+        wait!(60, u.ping(&ip_b), "{what}: no tunnel");
+        wait!(10, b.ping(&ip_u), "{what}: B cannot reach U");
+        wait!(
+            30,
+            lab.path_is(u, "of-u", "of-b", direct),
+            "{what}: no direct path"
+        );
+        wait!(
+            40,
+            shows(mapped) && shows("  udp +yes$") && shows("  derp +lab .*home"),
+            "{what}: {}",
+            lab.status(u, "of-u")
+        );
+        Ok(())
+    };
+    works("start")?;
+    ensure!(
+        shows("underlay wan2, around the excluded"),
+        "wan2 not selected"
+    );
+
+    // Now the best default.
+    u.sh("ip link del wan2")?;
+    link(2, 5)?;
+    wait!(10, shows("underlay any"), "an interface stayed selected");
+    works("uplink back")?;
+    // B's other endpoint is tried until the new routes are read.
+    thread::sleep(Duration::from_secs(5));
+    let before = unreachable(lab, u, "of-u").ok_or("no drop counter")?;
+    // Longer than a netcheck interval.
+    for _ in 0..8 {
+        thread::sleep(Duration::from_secs(5));
+        ensure!(u.pings(&ip_b, "-c 2 -i 0.2 -W 1"), "tunnel lost");
+    }
+    let after = unreachable(lab, u, "of-u").ok_or("no drop counter")?;
+    ensure!(
+        after == before,
+        "{} packets sent without a route",
+        after - before
+    );
+
+    let asked = || !u.get("nft list chain inet stun out").contains("packets 0 ");
+    uplink(2, 5, !v6)?;
+    wait!(
+        60,
+        asked(),
+        "no STUN to the other family once it has a route"
+    );
+    works("both families")
+}

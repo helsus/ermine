@@ -86,6 +86,12 @@ const CASES: &[(&str, Needs, Case)] = &[
     ("underlay-exclude", Nothing, underlay::exclude),
     ("underlay-ipv6", Nothing, underlay::ipv6),
     ("underlay-soak", Nothing, underlay::soak),
+    ("underlay-no-ipv6", Nothing, |lab| {
+        underlay::one_family(lab, false)
+    }),
+    ("underlay-no-ipv4", Nothing, |lab| {
+        underlay::one_family(lab, true)
+    }),
 ];
 
 #[rustfmt::skip]
@@ -95,7 +101,7 @@ const GROUPS: &[(&str, &[&str])] = &[
         "exit-lan", "exit-lan-routed", "exit-subnet", "exit-startup", "exit-startup-ipv6", "vpn", "vpn-ts",
         "subnet", "snat-lan", "no-ipv6", "portmap", "portmap-miniupnpd",
     ]),
-    ("underlay", &["underlay", "underlay-exclude", "underlay-ipv6"]),
+    ("underlay", &["underlay", "underlay-exclude", "underlay-ipv6", "underlay-no-ipv6", "underlay-no-ipv4"]),
     ("interop", &["ts-interop", "ts-churn", "ts-nat", "ts-mesh", "ts-exit", "ts-stress", "ts-derp"]),
 ];
 

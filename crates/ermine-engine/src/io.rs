@@ -1030,9 +1030,11 @@ impl<'a> Io<'a> {
         let measured_before = driver.measured();
         let mut waited = false;
         let report = driver.tick(map, now, &mut |bytes, to| {
-            send_probe(sender, stats, &mut waited, (bytes, to), |sender, stats| {
-                flush_now(sending, sender, stats);
-            });
+            if ermine_core::underlay::routable(to) {
+                send_probe(sender, stats, &mut waited, (bytes, to), |sender, stats| {
+                    flush_now(sending, sender, stats);
+                });
+            }
         });
         flush_now(sending, sender, stats);
         driver.set_home(self.derp.as_ref().map_or(0, ermine_derp::DerpHandle::home));
@@ -7282,6 +7284,84 @@ mod tests {
             .latency;
         assert_eq!(latency.len(), 2);
         assert!(latency.iter().all(|l| l.1 <= most), "{latency:?}, {most:?}");
+        Ok(())
+    }
+    #[test]
+    fn stun_waits_for_a_route_of_either_family() -> TestResult {
+        use ermine_control::shared::{DerpNode, DerpRegion};
+        const CHILD: &str = "ERMINE_TEST_STUN_ROUTE";
+        let Ok(has) = std::env::var(CHILD) else {
+            for has in ["192.0.2.1", "2001:db8::1"] {
+                ermine_core::testing::in_user_namespace(
+                    "io::tests::stun_waits_for_a_route_of_either_family",
+                    CHILD,
+                    has,
+                    "STUN route test",
+                )?;
+            }
+            return Ok(());
+        };
+        let ip = |args: &str| {
+            let done = std::process::Command::new("ip")
+                .args(args.split(' '))
+                .status();
+            done.is_ok_and(|s| s.success()).then_some(()).ok_or("ip")
+        };
+        let lacks = if has == "192.0.2.1" {
+            "2001:db8::1"
+        } else {
+            "192.0.2.1"
+        };
+        if ip("link set lo up").is_err() {
+            eprintln!("skipping STUN route test: no ip binary");
+            return Ok(());
+        }
+        ip(&format!("address add {has} dev lo"))?;
+        let near = UdpSocket::bind((has.parse::<std::net::IpAddr>()?, 0))?;
+        let port = near.local_addr()?.port();
+        let node = DerpNode {
+            ipv4: Some("192.0.2.1".parse()?),
+            ipv6: Some("2001:db8::1".parse()?),
+            stun_port: port,
+            ..DerpNode::default()
+        };
+        let region = DerpRegion {
+            id: 1,
+            nodes: vec![node],
+            ..DerpRegion::default()
+        };
+        let mut map = ermine_control::DerpMap::default();
+        map.regions.insert(1, region);
+        let map = Arc::new(map);
+        let (socket, family) = ermine_core::underlay::open(0)?;
+        socket.set_nonblocking(true)?;
+        let mut driver = ermine_disco::netcheck::Driver::new(Arc::default(), 0, family, Vec::new());
+        let tasks = driver.tasks().ok_or("tasks")?;
+        let _runtime = ermine_core::rt::spawn_thread("er-test", 256 * 1024, |stop| async move {
+            ermine_core::rt::spawn(ermine_disco::netcheck::serve(tasks));
+            stop.stopped().await;
+        })?;
+        let plane = running(super::super::Engine::new(test_identity()));
+        let mut io = io(&socket, false)?;
+        io.netcheck = Some(driver);
+        let mut ahead = Duration::ZERO;
+        let mut probe = |io: &mut Io<'_>, relay: &UdpSocket| -> TestResult {
+            relay.set_nonblocking(true)?;
+            let limit = Instant::now() + Duration::from_secs(10);
+            while relay.recv(&mut [0; 64]).is_err() {
+                assert!(Instant::now() < limit, "no probe");
+                io.netcheck(&plane, Some(&map), Instant::now() + ahead);
+                ahead += Duration::from_millis(100);
+                std::thread::sleep(Duration::from_millis(1));
+            }
+            Ok(())
+        };
+        probe(&mut io, &near)?;
+        assert_eq!(io.stats.udp_errors.unreachable, 0);
+        ip(&format!("address add {lacks} dev lo"))?;
+        let far = UdpSocket::bind((lacks.parse::<std::net::IpAddr>()?, port))?;
+        probe(&mut io, &far)?;
+        assert_eq!(io.stats.udp_errors.unreachable, 0);
         Ok(())
     }
     #[test]

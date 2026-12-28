@@ -15,6 +15,7 @@ use ermine_core::health::{self, Warnable};
 use ermine_core::http1;
 use ermine_core::poll::{PollFd, PollFlags, Timespec, poll};
 use ermine_core::selection::{UnderlayId, underlay_id};
+use ermine_core::underlay::routable;
 use ermine_crypto::keys::{Export, ExportableKey, NodePrivateKey, NodePublicKey};
 use ermine_io::relay_queue::{Consumer, Producer};
 
@@ -362,20 +363,6 @@ impl std::error::Error for NoRoute {}
 
 fn no_route(e: &io::Error) -> bool {
     matches!(e.get_ref(), Some(inner) if inner.is::<NoRoute>())
-}
-
-fn routable(addr: SocketAddr) -> bool {
-    use ermine_core::underlay::{Family, source_for};
-    ermine_core::settings::underlay_allows(addr.is_ipv6())
-        && source_for(
-            if addr.is_ipv4() {
-                Family::V4
-            } else {
-                Family::Dual
-            },
-            addr,
-        )
-        .is_some()
 }
 
 impl Default for Dial {
