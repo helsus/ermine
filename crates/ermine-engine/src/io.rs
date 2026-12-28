@@ -7316,7 +7316,7 @@ mod tests {
             eprintln!("skipping STUN route test: no ip binary");
             return Ok(());
         }
-        ip(&format!("address add {has} dev lo"))?;
+        ip(&format!("address add {has} dev lo nodad"))?;
         let near = UdpSocket::bind((has.parse::<std::net::IpAddr>()?, 0))?;
         let port = near.local_addr()?.port();
         let node = DerpNode {
@@ -7358,7 +7358,7 @@ mod tests {
         };
         probe(&mut io, &near)?;
         assert_eq!(io.stats.udp_errors.unreachable, 0);
-        ip(&format!("address add {lacks} dev lo"))?;
+        ip(&format!("address add {lacks} dev lo nodad"))?;
         let far = UdpSocket::bind((lacks.parse::<std::net::IpAddr>()?, port))?;
         probe(&mut io, &far)?;
         assert_eq!(io.stats.udp_errors.unreachable, 0);
