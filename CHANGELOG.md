@@ -6,6 +6,9 @@ Unreleased lists all changes since the last stable release, including those in r
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-30
+
 Initial release.
 
-[Unreleased]: https://github.com/helsus/ermine/commits/main
+[Unreleased]: https://github.com/helsus/ermine/compare/v1.0.0...main
+[1.0.0]: https://github.com/helsus/ermine/releases/tag/v1.0.0
