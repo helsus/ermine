@@ -25,7 +25,7 @@ jobs:
         with:
           persist-credentials: false
       # Prebuilt, checksum-verified; the toolchain comes from rust-toolchain.toml.
-      - uses: taiki-e/install-action@v2.91.8
+      - uses: taiki-e/install-action@v2.91.13
         with:
           tool: just@1.60.0,cargo-nextest@0.9.154,cargo-deny@0.22.3,cargo-about@0.9.3,zizmor@1.33.1
           fallback: none
@@ -67,7 +67,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: taiki-e/install-action@v2.91.8
+      - uses: taiki-e/install-action@v2.91.13
         with:
           tool: just@1.60.0,cargo-nextest@0.9.154
           fallback: none
@@ -99,7 +99,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: taiki-e/install-action@v2.91.8
+      - uses: taiki-e/install-action@v2.91.13
         with:
           tool: just@1.60.0
           fallback: none
@@ -140,7 +140,7 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
-      - uses: taiki-e/install-action@v2.91.8
+      - uses: taiki-e/install-action@v2.91.13
         with:
           # Checked by hash, except cargo-fuzz: cargo-binstall gets that one by version.
           tool: just@1.60.0,cargo-nextest@0.9.154,cargo-fuzz@0.13.2
