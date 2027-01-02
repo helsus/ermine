@@ -4,7 +4,7 @@ set shell := ["bash", "-euo", "pipefail", "-c"]
 set script-interpreter := ["bash", "-euo", "pipefail"]
 
 # renovate: datasource=rust-version depName=rust-nightly versioning=rust-release-channel
-rust_nightly := "nightly-2026-12-21"
+rust_nightly := "nightly-2026-12-30"
 # For build-std, Miri, sanitizers and fuzzing.
 export ERMINE_NIGHTLY := env("ERMINE_NIGHTLY", rust_nightly)
 
