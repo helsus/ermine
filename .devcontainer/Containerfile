@@ -29,7 +29,7 @@ RUN rustup component add clippy rustfmt rust-src llvm-tools \
     && echo "${binstall#*:}  /tmp/binstall.tgz" | sha256sum -c - \
     && tar -xzf /tmp/binstall.tgz -C /tmp cargo-binstall \
     && /tmp/cargo-binstall -y --locked --disable-strategies compile --install-path /usr/local/bin \
-       just@1.60.0 cargo-deny@0.22.3 cargo-about@0.9.3 cargo-auditable@0.7.8 cargo-nextest@0.9.154 cargo-fuzz@0.13.2 just-lsp@0.13.1 zizmor@1.33.1 \
+       just@1.60.0 cargo-deny@0.22.3 cargo-about@0.9.3 cargo-auditable@0.7.8 cargo-nextest@0.9.155 cargo-fuzz@0.13.2 just-lsp@0.13.1 zizmor@1.34.0 \
     && curl -fsSLo /tmp/gh.tgz "https://github.com/cli/cli/releases/download/${gh%@*}/${gh_name}.tar.gz" \
     && echo "${gh#*:}  /tmp/gh.tgz" | sha256sum -c - \
     && tar -xzf /tmp/gh.tgz -C /usr/local/bin --strip-components=2 "${gh_name}/bin/gh" \
